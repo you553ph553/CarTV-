@@ -276,7 +276,7 @@ private fun ChooserScreen(
                             subtitle = stringResource(R.string.chooser_browser_desc),
                             badge = "Web · Audio · QR",
                             accent = Color(0xFF38BDF8),
-                            iconRes = R.mipmap.ic_launcher_round,
+                            iconRes = R.drawable.ic_launcher_artwork,
                             fallbackIcon = Icons.Rounded.Language,
                             selected = selectedIndex == 0,
                             onClick = onOpenBrowser
@@ -289,7 +289,7 @@ private fun ChooserScreen(
                             subtitle = stringResource(R.string.chooser_iptv_desc),
                             badge = "SNRT · M3U · PiP",
                             accent = Color(0xFFFB7185),
-                            iconRes = R.mipmap.iptv_ic_launcher,
+                            iconRes = R.drawable.ic_iptv_artwork,
                             fallbackIcon = Icons.Rounded.LiveTv,
                             selected = selectedIndex == 1,
                             onClick = onOpenIptv
@@ -309,7 +309,7 @@ private fun ChooserScreen(
                             subtitle = stringResource(R.string.chooser_browser_desc),
                             badge = "Web · Audio · QR",
                             accent = Color(0xFF38BDF8),
-                            iconRes = R.mipmap.ic_launcher_round,
+                            iconRes = R.drawable.ic_launcher_artwork,
                             fallbackIcon = Icons.Rounded.Language,
                             selected = selectedIndex == 0,
                             onClick = onOpenBrowser
@@ -322,7 +322,7 @@ private fun ChooserScreen(
                             subtitle = stringResource(R.string.chooser_iptv_desc),
                             badge = "SNRT · M3U · PiP",
                             accent = Color(0xFFFB7185),
-                            iconRes = R.mipmap.iptv_ic_launcher,
+                            iconRes = R.drawable.ic_iptv_artwork,
                             fallbackIcon = Icons.Rounded.LiveTv,
                             selected = selectedIndex == 1,
                             onClick = onOpenIptv

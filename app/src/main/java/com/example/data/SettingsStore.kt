@@ -51,7 +51,7 @@ data class AppSettings(
     val bufferPreset: BufferPreset = BufferPreset.LOW,
     val recLimitMinutes: Int = 0,
     val githubRepo: String = GitHubUpdateManager.DEFAULT_GITHUB_REPO,
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val profileFirstName: String = "",
     val profilePhotoUri: String = "",
     val profileIsGoogleLinked: Boolean = false
@@ -89,7 +89,7 @@ class SettingsStore(private val context: Context) {
 
         val themeMode = prefs[Keys.THEME_MODE]?.let { name ->
             ThemeMode.entries.firstOrNull { it.name == name }
-        } ?: ThemeMode.DARK
+        } ?: ThemeMode.SYSTEM
 
         val defaultUa = "LiveIPTV/${BuildConfig.VERSION_NAME} (Android)"
 

@@ -7,7 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -31,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LiveTv
@@ -39,20 +44,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -61,14 +65,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.R
-import com.example.ui.theme.AppTypography
+import com.example.ui.theme.AABrowserTheme
 import com.kododake.aabrowser.car.CarCommand
 import com.kododake.aabrowser.car.CarCommandTarget
 import com.kododake.aabrowser.car.CarKeys
+import com.kododake.aabrowser.data.BrowserPreferences
 
-/** Écran de démarrage : choisir AABrowser ou LiveIPTV, pilotable au volant. */
+/** Écran de démarrage Material You (Android 17 Expressive) : choisir AABrowser ou LiveIPTV. */
 class LauncherActivity : ComponentActivity(), CarCommandTarget {
 
     private var selectedIndex by mutableIntStateOf(0)
@@ -79,23 +84,11 @@ class LauncherActivity : ComponentActivity(), CarCommandTarget {
         enableEdgeToEdge()
 
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Color(0xFF38BDF8),
-                    secondary = Color(0xFFFB7185),
-                    background = Color(0xFF070C16),
-                    surface = Color(0xFF111A2B),
-                    onBackground = Color(0xFFF1F5F9),
-                    onSurface = Color(0xFFF1F5F9),
-                    surfaceVariant = Color(0xFF1B273D),
-                    onSurfaceVariant = Color(0xFF94A3B8)
-                ),
-                typography = AppTypography
-            ) {
-                ChooserScreen(
+            val themeMode = BrowserPreferences.getThemeMode(this)
+            AABrowserTheme(themeMode = themeMode) {
+                MaterialYouChooserScreen(
                     selectedIndex = selectedIndex,
                     lastButton = lastButton,
-                    onSelect = { index -> selectedIndex = index },
                     onOpenBrowser = {
                         selectedIndex = 0
                         startActivity(Intent(this, MainActivity::class.java))
@@ -142,38 +135,36 @@ class LauncherActivity : ComponentActivity(), CarCommandTarget {
 }
 
 @Composable
-private fun ChooserScreen(
+private fun MaterialYouChooserScreen(
     selectedIndex: Int,
     lastButton: String?,
-    onSelect: (Int) -> Unit,
     onOpenBrowser: () -> Unit,
     onOpenIptv: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF070C16))
+            .background(colorScheme.background)
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_hero_backdrop),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+        // Subtle expressive Material You tonal orbs
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .alpha(0.55f)
+                .size(340.dp)
+                .offset(x = (-90).dp, y = (-70).dp)
+                .clip(CircleShape)
+                .background(colorScheme.primaryContainer.copy(alpha = 0.52f))
+                .blur(72.dp)
         )
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xB3070C16),
-                            Color(0xCC09101D),
-                            Color(0xF5070C16)
-                        )
-                    )
-                )
+                .size(300.dp)
+                .align(Alignment.BottomEnd)
+                .offset(x = 90.dp, y = 80.dp)
+                .clip(CircleShape)
+                .background(colorScheme.tertiaryContainer.copy(alpha = 0.50f))
+                .blur(72.dp)
         )
 
         Column(
@@ -184,80 +175,84 @@ private fun ChooserScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Header
-            Row(
+            // Expressive Header Bar
+            Surface(
+                shape = CircleShape,
+                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                tonalElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 880.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .widthIn(max = 900.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF0284C7), Color(0xFF0EA5E9))
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DirectionsCar,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = stringResource(R.string.chooser_title),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0x331E293B),
-                    border = BorderStroke(1.dp, Color(0x4438BDF8))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF22C55E))
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "v3.5 + 5.7",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFE2E8F0)
-                        )
+                                .background(colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DirectionsCar,
+                                contentDescription = null,
+                                tint = colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = stringResource(R.string.chooser_title),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.secondaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(colorScheme.primary)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colorScheme.onSecondaryContainer
+                            )
+                        }
                     }
                 }
             }
 
-            // Center Launcher Cards
+            // Adaptive Expressive Launcher Cards
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 880.dp)
+                    .widthIn(max = 900.dp)
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
@@ -268,30 +263,34 @@ private fun ChooserScreen(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        LauncherTileCard(
+                        ExpressiveLauncherCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("chooser_browser_card"),
                             title = stringResource(R.string.chooser_browser),
                             subtitle = stringResource(R.string.chooser_browser_desc),
                             badge = "Web · Audio · QR",
-                            accent = Color(0xFF38BDF8),
                             iconRes = R.drawable.ic_launcher_artwork,
-                            fallbackIcon = Icons.Rounded.Language,
+                            badgeIcon = Icons.Rounded.Language,
                             selected = selectedIndex == 0,
+                            containerAccent = colorScheme.primaryContainer,
+                            onContainerAccent = colorScheme.onPrimaryContainer,
+                            accent = colorScheme.primary,
                             onClick = onOpenBrowser
                         )
-                        LauncherTileCard(
+                        ExpressiveLauncherCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("chooser_iptv_card"),
                             title = stringResource(R.string.chooser_iptv),
                             subtitle = stringResource(R.string.chooser_iptv_desc),
                             badge = "SNRT · M3U · PiP",
-                            accent = Color(0xFFFB7185),
                             iconRes = R.drawable.ic_iptv_artwork,
-                            fallbackIcon = Icons.Rounded.LiveTv,
+                            badgeIcon = Icons.Rounded.LiveTv,
                             selected = selectedIndex == 1,
+                            containerAccent = colorScheme.tertiaryContainer,
+                            onContainerAccent = colorScheme.onTertiaryContainer,
+                            accent = colorScheme.tertiary,
                             onClick = onOpenIptv
                         )
                     }
@@ -301,57 +300,56 @@ private fun ChooserScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        LauncherTileCard(
+                        ExpressiveLauncherCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("chooser_browser_card"),
                             title = stringResource(R.string.chooser_browser),
                             subtitle = stringResource(R.string.chooser_browser_desc),
                             badge = "Web · Audio · QR",
-                            accent = Color(0xFF38BDF8),
                             iconRes = R.drawable.ic_launcher_artwork,
-                            fallbackIcon = Icons.Rounded.Language,
+                            badgeIcon = Icons.Rounded.Language,
                             selected = selectedIndex == 0,
+                            containerAccent = colorScheme.primaryContainer,
+                            onContainerAccent = colorScheme.onPrimaryContainer,
+                            accent = colorScheme.primary,
                             onClick = onOpenBrowser
                         )
-                        LauncherTileCard(
+                        ExpressiveLauncherCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("chooser_iptv_card"),
                             title = stringResource(R.string.chooser_iptv),
                             subtitle = stringResource(R.string.chooser_iptv_desc),
                             badge = "SNRT · M3U · PiP",
-                            accent = Color(0xFFFB7185),
                             iconRes = R.drawable.ic_iptv_artwork,
-                            fallbackIcon = Icons.Rounded.LiveTv,
+                            badgeIcon = Icons.Rounded.LiveTv,
                             selected = selectedIndex == 1,
+                            containerAccent = colorScheme.tertiaryContainer,
+                            onContainerAccent = colorScheme.onTertiaryContainer,
+                            accent = colorScheme.tertiary,
                             onClick = onOpenIptv
                         )
                     }
                 }
             }
 
-            // Bottom Steering Wheel Diagnostic Hint
+            // Bottom Steering Wheel Diagnostic Pill
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xCC111A2B),
-                border = BorderStroke(
-                    1.dp,
-                    if (lastButton != null) Color(0x8838BDF8) else Color(0x33334155)
-                ),
-                modifier = Modifier
-                    .widthIn(max = 680.dp)
-                    .fillMaxWidth()
+                shape = CircleShape,
+                color = if (lastButton != null) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                tonalElevation = 1.dp,
+                modifier = Modifier.widthIn(max = 700.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.TouchApp,
                         contentDescription = null,
-                        tint = if (lastButton != null) Color(0xFF38BDF8) else Color(0xFF64748B),
+                        tint = if (lastButton != null) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(10.dp))
@@ -361,8 +359,8 @@ private fun ChooserScreen(
                         } else {
                             stringResource(R.string.chooser_hint)
                         },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (lastButton != null) Color(0xFFE0F2FE) else Color(0xFF94A3B8),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = if (lastButton != null) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -372,35 +370,59 @@ private fun ChooserScreen(
 }
 
 @Composable
-private fun LauncherTileCard(
+private fun ExpressiveLauncherCard(
     modifier: Modifier = Modifier,
     title: String,
     subtitle: String,
     badge: String,
-    accent: Color,
     iconRes: Int,
-    fallbackIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    badgeIcon: ImageVector,
     selected: Boolean,
+    containerAccent: Color,
+    onContainerAccent: Color,
+    accent: Color,
     onClick: () -> Unit
 ) {
-    val scale by animateFloatAsState(if (selected) 1.02f else 1f, label = "tile_scale")
-    val borderColor by animateColorAsState(
-        if (selected) accent else Color(0x33475569),
-        label = "tile_border"
+    val colorScheme = MaterialTheme.colorScheme
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) 36.dp else 28.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "card_radius"
     )
-    val bgColor by animateColorAsState(
-        if (selected) Color(0xE6152238) else Color(0xCC0E1626),
-        label = "tile_bg"
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.02f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "card_scale"
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) containerAccent else colorScheme.surfaceContainerHigh,
+        label = "card_container"
+    )
+    val titleColor by animateColorAsState(
+        targetValue = if (selected) onContainerAccent else colorScheme.onSurface,
+        label = "card_title"
+    )
+    val subtitleColor by animateColorAsState(
+        targetValue = if (selected) onContainerAccent.copy(alpha = 0.8f) else colorScheme.onSurfaceVariant,
+        label = "card_subtitle"
     )
 
+    val shape = RoundedCornerShape(cornerRadius)
+
     Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = bgColor,
-        border = BorderStroke(if (selected) 2.5.dp else 1.dp, borderColor),
-        shadowElevation = if (selected) 14.dp else 4.dp,
+        shape = shape,
+        color = containerColor,
+        tonalElevation = if (selected) 6.dp else 1.dp,
+        border = if (selected) BorderStroke(2.dp, accent) else BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
             .scale(scale)
-            .clip(RoundedCornerShape(28.dp))
+            .clip(shape)
             .focusable()
             .clickable(onClick = onClick)
     ) {
@@ -414,7 +436,7 @@ private fun LauncherTileCard(
                 modifier = Modifier
                     .size(88.dp)
                     .clip(CircleShape)
-                    .border(2.dp, accent.copy(alpha = if (selected) 0.85f else 0.3f), CircleShape),
+                    .border(2.5.dp, if (selected) accent else colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -426,14 +448,11 @@ private fun LauncherTileCard(
                     contentScale = ContentScale.Crop
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 23.sp
-                ),
-                color = Color.White,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -441,32 +460,38 @@ private fun LauncherTileCard(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF94A3B8),
+                color = subtitleColor,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Surface(
                 shape = CircleShape,
-                color = accent.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
+                color = if (selected) colorScheme.surface.copy(alpha = 0.85f) else colorScheme.surfaceContainerHighest
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = fallbackIcon,
+                        imageVector = badgeIcon,
                         contentDescription = null,
                         tint = accent,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = badge,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = accent
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurface
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(15.dp).alpha(if (selected) 1f else 0.6f)
                     )
                 }
             }

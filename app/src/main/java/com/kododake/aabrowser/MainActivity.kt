@@ -1,12 +1,10 @@
 package com.kododake.aabrowser
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -27,6 +25,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,8 +43,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -58,20 +58,26 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -79,12 +85,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,6 +106,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -115,7 +124,7 @@ import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.example.R
-import com.example.ui.theme.AppTypography
+import com.example.ui.theme.AABrowserTheme
 import com.kododake.aabrowser.bookmarks.BookmarkUrlFormatter
 import com.kododake.aabrowser.car.CarCommand
 import com.kododake.aabrowser.car.CarCommandTarget
@@ -124,6 +133,7 @@ import com.kododake.aabrowser.data.BrowserPreferences
 import com.kododake.aabrowser.data.SavedBookmark
 import com.kododake.aabrowser.data.SiteIconCache
 import com.kododake.aabrowser.data.StartPageShortcut
+import com.kododake.aabrowser.model.AppThemeMode
 import com.kododake.aabrowser.model.UserAgentProfile
 import com.kododake.aabrowser.ui.QRUtils
 import com.kododake.aabrowser.web.BrowserCallbacks
@@ -161,21 +171,14 @@ class MainActivity : AppCompatActivity(), CarCommandTarget {
         incomingUrl = extractIncomingUrl(intent)
 
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Color(0xFF38BDF8),
-                    onPrimary = Color(0xFF041421),
-                    secondary = Color(0xFFFB7185),
-                    background = Color(0xFF090E1A),
-                    surface = Color(0xFF11192A),
-                    surfaceVariant = Color(0xFF1B273D),
-                    onBackground = Color(0xFFF1F5F9),
-                    onSurface = Color(0xFFF1F5F9),
-                    onSurfaceVariant = Color(0xFF94A3B8)
-                ),
-                typography = AppTypography
-            ) {
+            var themeMode by remember { mutableStateOf(BrowserPreferences.getThemeMode(this)) }
+            AABrowserTheme(themeMode = themeMode) {
                 AABrowserScreen(
+                    themeMode = themeMode,
+                    onThemeModeChange = { next ->
+                        themeMode = next
+                        BrowserPreferences.setThemeMode(this, next)
+                    },
                     incomingUrl = incomingUrl,
                     onIncomingUrlConsumed = { incomingUrl = null },
                     onWebViewReady = { activeWebView = it },
@@ -231,6 +234,8 @@ class MainActivity : AppCompatActivity(), CarCommandTarget {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AABrowserScreen(
+    themeMode: AppThemeMode,
+    onThemeModeChange: (AppThemeMode) -> Unit,
     incomingUrl: String?,
     onIncomingUrlConsumed: () -> Unit,
     onWebViewReady: (WebView?) -> Unit,
@@ -240,6 +245,7 @@ private fun AABrowserScreen(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val colorScheme = MaterialTheme.colorScheme
 
     val tabs = remember {
         val saved = BrowserPreferences.getOpenTabs(context)
@@ -253,7 +259,13 @@ private fun AABrowserScreen(
             }
         } else {
             val home = BrowserPreferences.getHomePage(context)
-            listOf(BrowserTabState(id = 1L, url = home, title = if (home.isBlank()) "Accueil" else BookmarkUrlFormatter.displayTitleForUrl(home)))
+            listOf(
+                BrowserTabState(
+                    id = 1L,
+                    url = home,
+                    title = if (home.isBlank()) "Accueil" else BookmarkUrlFormatter.displayTitleForUrl(home)
+                )
+            )
         }
         mutableStateListOf<BrowserTabState>().apply { addAll(initial) }
     }
@@ -267,7 +279,7 @@ private fun AABrowserScreen(
     var canGoForward by remember { mutableStateOf(false) }
 
     var bookmarks by remember { mutableStateOf(BrowserPreferences.getBookmarks(context)) }
-    var shortcuts by remember { mutableStateOf(BrowserPreferences.getStartPageShortcuts(context)) }
+    val shortcuts = remember { BrowserPreferences.getStartPageShortcuts(context) }
     var desktopMode by remember { mutableStateOf(BrowserPreferences.isDesktopMode(context)) }
     var drmL3Enabled by remember { mutableStateOf(BrowserPreferences.isDrmL3EnforcerEnabled(context)) }
     var scalePercent by remember { mutableIntStateOf(BrowserPreferences.getGlobalScalePercent(context)) }
@@ -289,6 +301,7 @@ private fun AABrowserScreen(
     var pendingGeoCallback by remember { mutableStateOf<GeolocationPermissions.Callback?>(null) }
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var speechBridgeRef by remember { mutableStateOf<SpeechRecognitionBridge?>(null) }
 
     fun persistTabs() {
         BrowserPreferences.setOpenTabs(context, tabs.map { it.url }.filter { it.isNotBlank() })
@@ -328,8 +341,6 @@ private fun AABrowserScreen(
         fullscreenView = null
         onFullscreenExitChanged(null)
     }
-
-    var speechBridgeRef by remember { mutableStateOf<SpeechRecognitionBridge?>(null) }
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -391,22 +402,22 @@ private fun AABrowserScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colorScheme.background)
             .safeDrawingPadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Top compact browser toolbar (touch-friendly for Android Auto / tablets / phones)
+            // Expressive Material You Floating Pill Omnibox Shelf
             Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 4.dp,
-                shadowElevation = 4.dp
+                color = colorScheme.surfaceContainer,
+                tonalElevation = 2.dp
             ) {
                 Column {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         IconButton(
                             onClick = {
@@ -421,7 +432,7 @@ private fun AABrowserScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = stringResource(R.string.menu_back),
-                                tint = MaterialTheme.colorScheme.onSurface
+                                tint = colorScheme.onSurface
                             )
                         }
 
@@ -433,15 +444,18 @@ private fun AABrowserScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                 contentDescription = "Suivant",
-                                tint = if (canGoForward) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                tint = if (canGoForward) colorScheme.onSurface
+                                else colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                             )
                         }
 
                         IconButton(
                             onClick = {
                                 addressText = homePage
-                                updateActiveTab(url = homePage, title = if (homePage.isBlank()) "Accueil" else BookmarkUrlFormatter.displayTitleForUrl(homePage))
+                                updateActiveTab(
+                                    url = homePage,
+                                    title = if (homePage.isBlank()) "Accueil" else BookmarkUrlFormatter.displayTitleForUrl(homePage)
+                                )
                                 if (homePage.isNotBlank()) webViewRef?.loadUrl(homePage)
                             },
                             modifier = Modifier.testTag("browser_home_button")
@@ -449,15 +463,14 @@ private fun AABrowserScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Home,
                                 contentDescription = stringResource(R.string.nav_home),
-                                tint = MaterialTheme.colorScheme.onSurface
+                                tint = colorScheme.onSurface
                             )
                         }
 
-                        // Address bar
+                        // Pill Omnibox
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, Color(0x33475569)),
+                            shape = CircleShape,
+                            color = colorScheme.surfaceContainerHighest,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -466,38 +479,44 @@ private fun AABrowserScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp),
+                                    .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (activeTab.url.isNotBlank()) {
-                                    Icon(
-                                        imageVector = if (isHttps) Icons.Rounded.Lock else Icons.Rounded.Warning,
-                                        contentDescription = stringResource(
-                                            if (isHttps) R.string.secure_connection else R.string.insecure_connection
-                                        ),
-                                        tint = if (isHttps) Color(0xFF22C55E) else Color(0xFFF59E0B),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                }
+                                Icon(
+                                    imageVector = when {
+                                        activeTab.url.isBlank() -> Icons.Rounded.Search
+                                        isHttps -> Icons.Rounded.Lock
+                                        else -> Icons.Rounded.Warning
+                                    },
+                                    contentDescription = if (activeTab.url.isBlank()) {
+                                        stringResource(R.string.menu_address_label)
+                                    } else stringResource(
+                                        if (isHttps) R.string.secure_connection else R.string.insecure_connection
+                                    ),
+                                    tint = when {
+                                        activeTab.url.isBlank() -> colorScheme.onSurfaceVariant
+                                        isHttps -> colorScheme.primary
+                                        else -> colorScheme.error
+                                    },
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
                                 BasicTextField(
                                     value = addressText,
                                     onValueChange = { addressText = it },
                                     singleLine = true,
                                     textStyle = TextStyle(
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = colorScheme.onSurface,
                                         fontSize = 14.sp
                                     ),
-                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    cursorBrush = SolidColor(colorScheme.primary),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                                    keyboardActions = KeyboardActions(
-                                        onGo = { navigateTo(addressText) }
-                                    ),
+                                    keyboardActions = KeyboardActions(onGo = { navigateTo(addressText) }),
                                     decorationBox = { inner ->
                                         if (addressText.isEmpty()) {
                                             Text(
                                                 text = stringResource(R.string.menu_address_label),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = colorScheme.onSurfaceVariant,
                                                 fontSize = 14.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -517,7 +536,7 @@ private fun AABrowserScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
                                             contentDescription = stringResource(R.string.menu_clear_address),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -533,7 +552,7 @@ private fun AABrowserScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = stringResource(R.string.action_refresh),
-                                    tint = MaterialTheme.colorScheme.onSurface
+                                    tint = colorScheme.onSurface
                                 )
                             }
                             IconButton(
@@ -557,20 +576,18 @@ private fun AABrowserScreen(
                                 Icon(
                                     imageVector = if (currentIsBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                                     contentDescription = stringResource(R.string.nav_favorites),
-                                    tint = if (currentIsBookmarked) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface
+                                    tint = if (currentIsBookmarked) colorScheme.primary else colorScheme.onSurface
                                 )
                             }
                         }
 
-                        IconButton(
+                        FilledTonalIconButton(
                             onClick = { showTabsSheet = true },
                             modifier = Modifier.testTag("browser_tabs_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Tab,
-                                contentDescription = "Onglets (${tabs.size})",
-                                tint = MaterialTheme.colorScheme.onSurface
+                                contentDescription = "Onglets (${tabs.size})"
                             )
                         }
                         IconButton(
@@ -580,7 +597,7 @@ private fun AABrowserScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Bookmark,
                                 contentDescription = stringResource(R.string.nav_favorites),
-                                tint = MaterialTheme.colorScheme.onSurface
+                                tint = colorScheme.onSurface
                             )
                         }
                         IconButton(
@@ -590,17 +607,17 @@ private fun AABrowserScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Settings,
                                 contentDescription = stringResource(R.string.nav_settings),
-                                tint = MaterialTheme.colorScheme.onSurface
+                                tint = colorScheme.onSurface
                             )
                         }
-                        IconButton(
+                        FilledTonalIconButton(
                             onClick = onSwitchToIptv,
                             modifier = Modifier.testTag("browser_switch_iptv_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.LiveTv,
                                 contentDescription = stringResource(R.string.chooser_iptv),
-                                tint = MaterialTheme.colorScheme.secondary
+                                tint = colorScheme.primary
                             )
                         }
                     }
@@ -610,9 +627,11 @@ private fun AABrowserScreen(
                             progress = { pageProgress / 100f },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(3.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                .padding(horizontal = 16.dp)
+                                .height(4.dp),
+                            color = colorScheme.primary,
+                            trackColor = colorScheme.primaryContainer.copy(alpha = 0.4f),
+                            strokeCap = StrokeCap.Round
                         )
                     }
                 }
@@ -736,10 +755,11 @@ private fun AABrowserScreen(
                 )
 
                 if (isShowingStartPage) {
-                    StartPageOverlay(
+                    MaterialYouStartPageOverlay(
                         shortcuts = shortcuts,
                         onOpenUrl = { navigateTo(it) },
                         onOpenBookmarks = { showBookmarksSheet = true },
+                        onOpenTabs = { showTabsSheet = true },
                         onOpenIptv = onSwitchToIptv
                     )
                 }
@@ -780,7 +800,7 @@ private fun AABrowserScreen(
                 Text(stringResource(R.string.cleartext_connection_message, prompt.uri.host ?: prompt.uri.toString()))
             },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     prompt.allowHost()
                     cleartextPrompt = null
                 }) { Text(stringResource(R.string.cleartext_allow_host)) }
@@ -808,21 +828,25 @@ private fun AABrowserScreen(
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     qrBitmap?.let { bmp ->
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = "QR code de la page",
-                            modifier = Modifier
-                                .size(220.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White)
-                                .padding(8.dp)
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color.White,
+                            tonalElevation = 2.dp
+                        ) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = "QR code de la page",
+                                modifier = Modifier
+                                    .size(220.dp)
+                                    .padding(12.dp)
+                            )
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = activeTab.url,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -830,14 +854,18 @@ private fun AABrowserScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showQrDialog = false }) { Text("Fermer") }
+                FilledTonalButton(onClick = { showQrDialog = false }) { Text("Fermer") }
             }
         )
     }
 
-    // Tabs Bottom Sheet
+    // Expressive Tabs Bottom Sheet
     if (showTabsSheet) {
-        ModalBottomSheet(onDismissRequest = { showTabsSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showTabsSheet = false },
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            containerColor = colorScheme.surfaceContainerLow
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -857,24 +885,25 @@ private fun AABrowserScreen(
                             addressText = ""
                             showTabsSheet = false
                         },
+                        shape = CircleShape,
                         modifier = Modifier.testTag("browser_new_tab_button")
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Nouvel onglet")
+                        Text("Nouveau")
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(14.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(tabs, key = { it.id }) { tab ->
                         val isCurrent = tab.id == activeTabId
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (isCurrent) MaterialTheme.colorScheme.primary else Color.Transparent),
+                            shape = RoundedCornerShape(22.dp),
+                            color = if (isCurrent) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                            border = if (isCurrent) BorderStroke(1.5.dp, colorScheme.primary) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
                                 .clickable {
                                     activeTabId = tab.id
                                     addressText = tab.url
@@ -883,20 +912,21 @@ private fun AABrowserScreen(
                                 }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         tab.title,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (isCurrent) colorScheme.onPrimaryContainer else colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         tab.url.ifBlank { "Page de démarrage" },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (isCurrent) colorScheme.onPrimaryContainer.copy(alpha = 0.78f) else colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -927,23 +957,28 @@ private fun AABrowserScreen(
         }
     }
 
-    // Bookmarks Bottom Sheet
+    // Expressive Bookmarks Bottom Sheet
     if (showBookmarksSheet) {
-        ModalBottomSheet(onDismissRequest = { showBookmarksSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showBookmarksSheet = false },
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            containerColor = colorScheme.surfaceContainerLow
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp)
             ) {
                 Text(stringResource(R.string.nav_favorites), style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(12.dp))
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(14.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(bookmarks, key = { it.url }) { bm: SavedBookmark ->
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(22.dp),
+                            color = colorScheme.surfaceContainerHigh,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
                                 .clickable {
                                     navigateTo(bm.url)
                                     showBookmarksSheet = false
@@ -953,15 +988,24 @@ private fun AABrowserScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Bookmark,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Bookmark,
+                                        contentDescription = null,
+                                        tint = colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(bm.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(bm.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(bm.url, style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 IconButton(onClick = {
                                     BrowserPreferences.removeBookmark(context, bm.url)
@@ -978,9 +1022,13 @@ private fun AABrowserScreen(
         }
     }
 
-    // Settings Bottom Sheet
+    // Expressive Settings Bottom Sheet (Material You Theme Switcher + Controls)
     if (showSettingsSheet) {
-        ModalBottomSheet(onDismissRequest = { showSettingsSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showSettingsSheet = false },
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            containerColor = colorScheme.surfaceContainerLow
+        ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -990,125 +1038,208 @@ private fun AABrowserScreen(
                 item {
                     Text("Paramètres AABrowser", style = MaterialTheme.typography.titleLarge)
                 }
+
+                // Dynamic Material You Theme Selector
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.DesktopWindows, contentDescription = null)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text("Mode ordinateur", style = MaterialTheme.typography.titleSmall)
-                                Text("Afficher la version bureau des sites", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Switch(
-                            checked = desktopMode,
-                            onCheckedChange = {
-                                desktopMode = it
-                                BrowserPreferences.setDesktopMode(context, it)
-                                webViewRef?.updateDesktopMode(it, uaProfile)
-                            }
-                        )
-                    }
-                }
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("DRM Widevine L3", style = MaterialTheme.typography.titleSmall)
-                            Text("Améliore la lecture vidéo protégée", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = drmL3Enabled,
-                            onCheckedChange = {
-                                drmL3Enabled = it
-                                BrowserPreferences.setDrmL3EnforcerEnabled(context, it)
-                                webViewRef?.updateDrmL3Enforcer(it)
-                            }
-                        )
-                    }
-                }
-                item {
-                    Column {
-                        Text("Échelle de texte (bureau) : $scalePercent %", style = MaterialTheme.typography.titleSmall)
-                        Slider(
-                            value = scalePercent.toFloat(),
-                            onValueChange = { scalePercent = it.roundToInt() },
-                            valueRange = 75f..160f,
-                            onValueChangeFinished = {
-                                BrowserPreferences.setGlobalScalePercent(context, scalePercent)
-                                webViewRef?.updateUserAgentProfile(uaProfile, desktopMode)
-                            }
-                        )
-                    }
-                }
-                item {
-                    Text("Profil User-Agent", style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            UserAgentProfile.ANDROID_CHROME,
-                            UserAgentProfile.FIREFOX,
-                            UserAgentProfile.EDGE,
-                            UserAgentProfile.SAFARI
-                        ).forEach { profile ->
-                            FilterChip(
-                                selected = uaProfile == profile,
-                                onClick = {
-                                    uaProfile = profile
-                                    BrowserPreferences.setUserAgentProfile(context, profile)
-                                    webViewRef?.updateUserAgentProfile(profile, desktopMode)
-                                },
-                                label = { Text(stringResource(profile.titleRes).substringBefore(' '), maxLines = 1) }
-                            )
-                        }
-                    }
-                }
-                item {
-                    OutlinedTextField(
-                        value = homePage,
-                        onValueChange = { homePage = it },
-                        label = { Text("Page d'accueil (vide = raccourcis)") },
-                        singleLine = true,
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            val normalized = if (homePage.isBlank()) "" else BrowserPreferences.normalizeUrl(homePage)
-                            homePage = normalized
-                            BrowserPreferences.setHomePage(context, normalized)
-                            Toast.makeText(context, R.string.home_page_set, Toast.LENGTH_SHORT).show()
-                        }) { Text(stringResource(R.string.action_save)) }
-                        if (!isShowingStartPage) {
-                            OutlinedButton(onClick = {
-                                showSettingsSheet = false
-                                showQrDialog = true
-                            }) {
-                                Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("QR Code")
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Palette, contentDescription = null, tint = colorScheme.primary)
+                                Spacer(Modifier.width(10.dp))
+                                Text("Apparence Material You", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            val options = listOf(
+                                AppThemeMode.AUTO to "Système",
+                                AppThemeMode.LIGHT to "Clair",
+                                AppThemeMode.DARK to "Sombre"
+                            )
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                options.forEachIndexed { index, (mode, label) ->
+                                    SegmentedButton(
+                                        selected = themeMode == mode,
+                                        onClick = { onThemeModeChange(mode) },
+                                        shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                                        icon = {
+                                            when (mode) {
+                                                AppThemeMode.LIGHT -> Icon(Icons.Rounded.LightMode, null, Modifier.size(16.dp))
+                                                AppThemeMode.DARK -> Icon(Icons.Rounded.DarkMode, null, Modifier.size(16.dp))
+                                                AppThemeMode.AUTO -> SegmentedButtonDefaults.Icon(active = themeMode == mode)
+                                            }
+                                        }
+                                    ) {
+                                        Text(label, maxLines = 1)
+                                    }
+                                }
                             }
                         }
                     }
                 }
+
+                // Desktop & DRM Toggles
                 item {
-                    HorizontalDivider()
-                    Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = {
-                        BrowserPreferences.clearAllowedCleartextHosts(context)
-                        SslErrorHandlerHelper.clearAllowedSslHosts()
-                        Toast.makeText(context, "Exceptions HTTP/SSL effacées", Toast.LENGTH_SHORT).show()
-                    }) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Rounded.DesktopWindows, contentDescription = null, tint = colorScheme.primary)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column {
+                                        Text("Mode ordinateur", style = MaterialTheme.typography.titleSmall)
+                                        Text("Afficher la version bureau des sites", style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Switch(
+                                    checked = desktopMode,
+                                    onCheckedChange = {
+                                        desktopMode = it
+                                        BrowserPreferences.setDesktopMode(context, it)
+                                        webViewRef?.updateDesktopMode(it, uaProfile)
+                                    }
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Rounded.Security, contentDescription = null, tint = colorScheme.primary)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column {
+                                        Text("DRM Widevine L3", style = MaterialTheme.typography.titleSmall)
+                                        Text("Améliore la lecture vidéo protégée", style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Switch(
+                                    checked = drmL3Enabled,
+                                    onCheckedChange = {
+                                        drmL3Enabled = it
+                                        BrowserPreferences.setDrmL3EnforcerEnabled(context, it)
+                                        webViewRef?.updateDrmL3Enforcer(it)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Scale & User Agent
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("Échelle de texte (bureau) : $scalePercent %", style = MaterialTheme.typography.titleSmall)
+                            Slider(
+                                value = scalePercent.toFloat(),
+                                onValueChange = { scalePercent = it.roundToInt() },
+                                valueRange = 75f..160f,
+                                onValueChangeFinished = {
+                                    BrowserPreferences.setGlobalScalePercent(context, scalePercent)
+                                    webViewRef?.updateUserAgentProfile(uaProfile, desktopMode)
+                                }
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text("Profil User-Agent", style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    UserAgentProfile.ANDROID_CHROME,
+                                    UserAgentProfile.FIREFOX,
+                                    UserAgentProfile.EDGE,
+                                    UserAgentProfile.SAFARI
+                                ).forEach { profile ->
+                                    FilterChip(
+                                        selected = uaProfile == profile,
+                                        onClick = {
+                                            uaProfile = profile
+                                            BrowserPreferences.setUserAgentProfile(context, profile)
+                                            webViewRef?.updateUserAgentProfile(profile, desktopMode)
+                                        },
+                                        shape = CircleShape,
+                                        label = { Text(stringResource(profile.titleRes).substringBefore(' '), maxLines = 1) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Home page & QR Code
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            OutlinedTextField(
+                                value = homePage,
+                                onValueChange = { homePage = it },
+                                label = { Text("Page d'accueil (vide = raccourcis)") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    shape = CircleShape,
+                                    onClick = {
+                                        val normalized = if (homePage.isBlank()) "" else BrowserPreferences.normalizeUrl(homePage)
+                                        homePage = normalized
+                                        BrowserPreferences.setHomePage(context, normalized)
+                                        Toast.makeText(context, R.string.home_page_set, Toast.LENGTH_SHORT).show()
+                                    }
+                                ) { Text(stringResource(R.string.action_save)) }
+                                if (!isShowingStartPage) {
+                                    FilledTonalButton(
+                                        shape = CircleShape,
+                                        onClick = {
+                                            showSettingsSheet = false
+                                            showQrDialog = true
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("QR Code")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    OutlinedButton(
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            BrowserPreferences.clearAllowedCleartextHosts(context)
+                            SslErrorHandlerHelper.clearAllowedSslHosts()
+                            Toast.makeText(context, "Exceptions HTTP/SSL effacées", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
                         Text("Réinitialiser les exceptions HTTP / SSL")
                     }
                 }
@@ -1119,51 +1250,60 @@ private fun AABrowserScreen(
 }
 
 @Composable
-private fun StartPageOverlay(
+private fun MaterialYouStartPageOverlay(
     shortcuts: List<StartPageShortcut>,
     onOpenUrl: (String) -> Unit,
     onOpenBookmarks: () -> Unit,
+    onOpenTabs: () -> Unit,
     onOpenIptv: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val badgeColors = listOf(
+        colorScheme.primaryContainer to colorScheme.onPrimaryContainer,
+        colorScheme.secondaryContainer to colorScheme.onSecondaryContainer,
+        colorScheme.tertiaryContainer to colorScheme.onTertiaryContainer
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 24.dp, vertical = 24.dp),
+            .background(colorScheme.background)
+            .padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = "AABrowser",
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onBackground
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = colorScheme.onBackground
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Accès rapide optimisé pour l'écran embarqué",
+            text = "Accès rapide Material You optimisé voiture",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(22.dp))
 
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 148.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            contentPadding = PaddingValues(bottom = 20.dp),
             modifier = Modifier
-                .widthIn(max = 820.dp)
+                .widthIn(max = 840.dp)
                 .weight(1f)
         ) {
-            items(shortcuts, key = { it.slot }) { shortcut ->
+            itemsIndexed(shortcuts, key = { _, it -> it.slot }) { index, shortcut ->
+                val (bg, fg) = badgeColors[index % badgeColors.size]
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, Color(0x33475569)),
+                    shape = RoundedCornerShape(28.dp),
+                    color = colorScheme.surfaceContainerHigh,
+                    tonalElevation = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(112.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .height(118.dp)
+                        .clip(RoundedCornerShape(28.dp))
                         .clickable { onOpenUrl(shortcut.url) }
                 ) {
                     Column(
@@ -1175,21 +1315,22 @@ private fun StartPageOverlay(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(46.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                                .background(bg),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = shortcut.title.take(1).uppercase(),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
+                                color = fg
                             )
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = shortcut.title,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1198,19 +1339,33 @@ private fun StartPageOverlay(
             }
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // Expressive Floating Pill Dock
+        Surface(
+            shape = CircleShape,
+            color = colorScheme.surfaceContainerHigh,
+            tonalElevation = 4.dp,
+            shadowElevation = 4.dp
         ) {
-            OutlinedButton(onClick = onOpenBookmarks) {
-                Icon(Icons.Rounded.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Favoris")
-            }
-            Button(onClick = onOpenIptv) {
-                Icon(Icons.Rounded.LiveTv, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Ouvrir LiveIPTV")
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalButton(onClick = onOpenBookmarks, shape = CircleShape) {
+                    Icon(Icons.Rounded.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Favoris")
+                }
+                FilledTonalButton(onClick = onOpenTabs, shape = CircleShape) {
+                    Icon(Icons.Rounded.Tab, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Onglets")
+                }
+                Button(onClick = onOpenIptv, shape = CircleShape) {
+                    Icon(Icons.Rounded.LiveTv, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("LiveIPTV")
+                }
             }
         }
     }

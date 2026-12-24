@@ -192,8 +192,8 @@ object BrowserPreferences {
     }
 
     fun getThemeMode(context: Context): AppThemeMode {
-        val key = prefs(context).getString(KEY_THEME_MODE, AppThemeMode.DARK.name)
-        return AppThemeMode.entries.firstOrNull { it.name == key } ?: AppThemeMode.DARK
+        val key = prefs(context).getString(KEY_THEME_MODE, AppThemeMode.AUTO.name)
+        return AppThemeMode.entries.firstOrNull { it.name == key } ?: AppThemeMode.AUTO
     }
 
     fun setThemeMode(context: Context, mode: AppThemeMode) {

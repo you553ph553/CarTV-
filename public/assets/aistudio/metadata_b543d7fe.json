@@ -1,0 +1,5 @@
+{
+  "name": "AABrowser + LiveIPTV",
+  "description": "Navigateur Android Auto et lecteur IPTV réunis, pilotables avec les boutons du volant.",
+  "requestFramePermissions": []
+}

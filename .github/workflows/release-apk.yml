@@ -1,0 +1,85 @@
+name: Build & Release APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de release (ex: v3.5.2) — vide pour un build sans release"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Prepare APK and metadata
+        id: meta
+        run: |
+          APK_SRC=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n 1 | cut -d'"' -f2)
+          VERSION_CODE=$(grep -oE 'versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ inputs.tag }}" ]]; then
+            TAG="${{ inputs.tag }}"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${VERSION_NAME}"
+          fi
+          APK_OUT="AABrowser-LiveIPTV-${TAG}.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          SHA256=$(sha256sum "$APK_OUT" | awk '{print $1}')
+          echo "apk_path=$APK_OUT" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AABrowser-LiveIPTV-apk
+          path: ${{ steps.meta.outputs.apk_path }}
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: AABrowser + LiveIPTV ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          make_latest: "true"
+          files: ${{ steps.meta.outputs.apk_path }}
+          body: |
+            Mise à jour automatique **AABrowser + LiveIPTV** (${{ steps.meta.outputs.tag }}).
+
+            - version_code: ${{ steps.meta.outputs.version_code }}
+            - sha256: ${{ steps.meta.outputs.sha256 }}
+
+            Installez l'APK joint pour mettre à jour l'application sans perdre vos favoris ni vos playlists.

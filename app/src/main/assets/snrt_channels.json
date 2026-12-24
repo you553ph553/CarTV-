@@ -1,0 +1,10 @@
+[
+  {"name": "Al Aoula", "channel_id": "1", "category": "Généraliste", "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Al_Aoula_Logo_2022.svg/512px-Al_Aoula_Logo_2022.svg.png"},
+  {"name": "Al Aoula Laayoune", "channel_id": "2", "category": "Régionale", "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Al_Aoula_Logo_2022.svg/512px-Al_Aoula_Logo_2022.svg.png"},
+  {"name": "Arryadia", "channel_id": "3", "category": "Sport", "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fb/Arryadia_Logo_2022.svg/512px-Arryadia_Logo_2022.svg.png"},
+  {"name": "Arrabiaa (Athaqafia)", "channel_id": "4", "category": "Culture", "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/Athaqafia_Logo_2022.svg/512px-Athaqafia_Logo_2022.svg.png"},
+  {"name": "Al Maghribia", "channel_id": "5", "category": "Info", "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/Al_Maghribia_Logo_2022.svg/512px-Al_Maghribia_Logo_2022.svg.png"},
+  {"name": "Assadissa", "channel_id": "6", "category": "Religieux", "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Assadissa_Logo_2022.svg/512px-Assadissa_Logo_2022.svg.png"},
+  {"name": "Tamazight", "channel_id": "7", "category": "Culture", "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Tamazight_TV_Logo_2022.svg/512px-Tamazight_TV_Logo_2022.svg.png"},
+  {"name": "Aflam TV", "channel_id": "8", "category": "Cinéma", "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Aflam_TV_Logo.svg/512px-Aflam_TV_Logo.svg.png"}
+]

@@ -1,0 +1,151 @@
+<resources>
+    <string name="app_name">AABrowser + LiveIPTV</string>
+    <string name="iptv_app_name">LiveIPTV</string>
+    <string name="chooser_title">Choisir une application</string>
+    <string name="chooser_browser">AABrowser</string>
+    <string name="chooser_browser_desc">Navigateur web optimisé voiture</string>
+    <string name="chooser_iptv">LiveIPTV</string>
+    <string name="chooser_iptv_desc">Chaînes en direct, SNRT &amp; playlists M3U</string>
+    <string name="chooser_hint">Volant : ⏭/⏮ naviguer · ⏯ valider · 2× ⏯ retour</string>
+    <string name="chooser_last_button">Dernier bouton reçu : %1$s</string>
+
+    <!-- Navigation LiveIPTV -->
+    <string name="nav_home">Accueil</string>
+    <string name="nav_favorites">Favoris</string>
+    <string name="nav_recordings">Enreg.</string>
+    <string name="nav_settings">Paramètres</string>
+    <string name="iptv_settings_subtitle">Lecture, compte, cache et thème de l\'application</string>
+
+    <!-- Actions génériques -->
+    <string name="action_add">Ajouter</string>
+    <string name="action_back">Retour</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_delete">Supprimer</string>
+    <string name="action_refresh">Actualiser</string>
+    <string name="action_rename">Renommer</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="action_save">Enregistrer</string>
+    <string name="cancel">Annuler</string>
+    <string name="ok">OK</string>
+    <string name="refresh_button">Actualiser</string>
+
+    <!-- Playlists & Chaînes LiveIPTV -->
+    <string name="add_m3u_url">Ajouter une URL M3U</string>
+    <string name="add_m3u_file">Importer un fichier M3U</string>
+    <string name="all_groups">Toutes</string>
+    <string name="empty_playlists">Aucune playlist enregistrée. Ajoutez une URL M3U ou importez un fichier local.</string>
+    <string name="favorites_section">Favoris</string>
+    <string name="recent_section">Récemment regardées</string>
+    <string name="hero_play">Regarder</string>
+    <string name="search_channel_hint">Rechercher une chaîne…</string>
+    <string name="recordings_empty">Aucun enregistrement pour le moment.</string>
+
+    <!-- Lecteur LiveIPTV -->
+    <string name="next_channel">Chaîne suivante</string>
+    <string name="prev_channel">Chaîne précédente</string>
+    <string name="overlay_list">Chaînes</string>
+    <string name="overlay_pip">PiP</string>
+    <string name="overlay_rec">Enregistrer</string>
+    <string name="overlay_stop_rec">Arrêter</string>
+    <string name="player_quality_auto">Auto</string>
+    <string name="player_quality_auto_desc">Adapte automatiquement la résolution au débit</string>
+    <string name="player_quality_button">Qualité</string>
+    <string name="player_quality_close">Fermer</string>
+    <string name="player_quality_loading_desc">Analyse des pistes vidéo disponibles…</string>
+    <string name="player_quality_single_desc">Ce flux propose une seule qualité vidéo.</string>
+    <string name="player_quality_single_title">Qualité unique</string>
+    <string name="player_quality_title">Qualité vidéo</string>
+
+    <!-- Mises à jour (désactivées dans la version fusionnée) -->
+    <string name="update_section_title">Mises à jour</string>
+    <string name="update_dialog_title">Mise à jour</string>
+    <string name="update_action_authorize">Autoriser</string>
+    <string name="update_action_close">Fermer</string>
+    <string name="update_action_install">Installer</string>
+    <string name="update_action_later">Plus tard</string>
+    <string name="update_action_now">Télécharger (GitHub)</string>
+    <string name="update_action_recheck">Revérifier</string>
+
+    <!-- AABrowser / Partage / Dialogues -->
+    <string name="share_bookmark_activity_label">Ajouter aux favoris AABrowser</string>
+    <string name="share_bookmark_activity_description">Enregistre le lien partagé dans les favoris du navigateur</string>
+    <string name="bookmark_added">Favori ajouté : %1$s</string>
+    <string name="bookmark_exists">Déjà dans les favoris : %1$s</string>
+    <string name="bookmark_removed">Favori supprimé</string>
+    <string name="bookmark_share_invalid">Aucun lien web valide trouvé</string>
+    <string name="home_page_set">Page d\'accueil définie</string>
+    <string name="home_page_unavailable">Aucune page valide à définir</string>
+    <string name="menu_address_label">Adresse web ou recherche</string>
+    <string name="menu_back">Retour</string>
+    <string name="menu_clear_address">Effacer</string>
+    <string name="menu_go">Aller</string>
+    <string name="secure_connection">Connexion sécurisée (HTTPS)</string>
+    <string name="insecure_connection">Connexion non sécurisée (HTTP)</string>
+    <string name="dialog_alert_title">Information</string>
+    <string name="dialog_more_info">Plus d\'infos</string>
+    <string name="dialog_Warning">Attention</string>
+    <string name="error_generic_message">Impossible de charger la page.</string>
+    <string name="error_open_external">Impossible d\'ouvrir l\'application externe.</string>
+    <string name="solution">Solution</string>
+
+    <!-- Connexion non chiffrée -->
+    <string name="cleartext_connection_title">Connexion HTTP non sécurisée</string>
+    <string name="cleartext_connection_message">Le site %1$s utilise HTTP sans chiffrement. Voulez-vous continuer ?</string>
+    <string name="cleartext_allow_once">Autoriser une fois</string>
+    <string name="cleartext_allow_host">Toujours autoriser cet hôte</string>
+
+    <!-- Permissions -->
+    <string name="local_network_permission_permanently_denied_hint">Autorisez l\'accès réseau dans les paramètres système pour ouvrir cette adresse locale.</string>
+    <string name="location_access_title">Accès à la position</string>
+    <string name="location_access_message">Autoriser ce site à accéder à votre position ?</string>
+    <string name="location_access_detail">Votre position est transmise uniquement à ce site.</string>
+    <string name="location_access_host_label">Site : %1$s</string>
+    <string name="location_access_unknown_origin">Origine inconnue</string>
+    <string name="location_upgrade_title">Position précise</string>
+    <string name="location_upgrade_message">Ce site demande une position précise.</string>
+    <string name="location_upgrade_btn_approximate">Approximative</string>
+    <string name="location_upgrade_btn_precise">Précise</string>
+    <string name="microphone_access_title">Accès au microphone</string>
+    <string name="microphone_access_message">Autoriser ce site à utiliser le microphone ?</string>
+    <string name="microphone_access_detail">Utilisé pour la recherche vocale ou l\'audio sur cette page.</string>
+    <string name="microphone_access_host_label">Site : %1$s</string>
+    <string name="microphone_access_unknown_origin">Origine inconnue</string>
+
+    <!-- Erreurs SSL -->
+    <string name="ssl_error_title">Problème de certificat SSL</string>
+    <string name="ssl_error_message">Le certificat de %1$s présente un problème.</string>
+    <string name="ssl_error_reason_prefix">Raison : %1$s</string>
+    <string name="ssl_error_expired">Certificat expiré</string>
+    <string name="ssl_error_notyetvalid">Certificat pas encore valide</string>
+    <string name="ssl_error_idmismatch">Nom d\'hôte incompatible</string>
+    <string name="ssl_error_untrusted">Autorité de certification non approuvée</string>
+    <string name="ssl_error_date_invalid">Date du certificat invalide</string>
+    <string name="ssl_error_invalid">Certificat invalide</string>
+    <string name="ssl_error_proceed">Continuer malgré tout</string>
+    <string name="ssl_error_cancel">Annuler</string>
+
+    <!-- Profils User-Agent -->
+    <string name="settings_user_agent_android">Android Chrome</string>
+    <string name="settings_user_agent_android_subtitle">Profil mobile par défaut</string>
+    <string name="settings_user_agent_edge">Microsoft Edge</string>
+    <string name="settings_user_agent_edge_subtitle">Compatibilité bureau Edge</string>
+    <string name="settings_user_agent_firefox">Mozilla Firefox</string>
+    <string name="settings_user_agent_firefox_subtitle">Profil Firefox moderne</string>
+    <string name="settings_user_agent_safari">Safari</string>
+    <string name="settings_user_agent_safari_subtitle">Compatibilité iOS / macOS</string>
+    <string name="settings_user_agent_samsung">Samsung Internet</string>
+    <string name="settings_user_agent_samsung_subtitle">Profil Samsung mobile</string>
+    <string name="settings_user_agent_custom">Personnalisé</string>
+    <string name="settings_user_agent_custom_subtitle">Chaîne User-Agent sur mesure</string>
+
+    <!-- Page de démarrage -->
+    <string name="start_page_add_current_unavailable">Aucune page active à épingler</string>
+    <string name="start_page_add_disabled_by_home_page">Désactivé car une page d\'accueil personnalisée est active</string>
+    <string name="start_page_slot_empty_title">Emplacement libre</string>
+    <string name="start_page_slot_number">Emplacement %1$d</string>
+    <string name="start_page_slot_picker_remove">Retirer</string>
+    <string name="start_page_slot_picker_save">Enregistrer</string>
+    <string name="start_page_slot_picker_title">Choisir un emplacement</string>
+    <string name="start_page_slot_removed">Raccourci retiré</string>
+    <string name="start_page_slot_saved">Raccourci enregistré</string>
+</resources>

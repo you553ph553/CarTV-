@@ -1,0 +1,661 @@
+package com.example
+
+import com.kododake.aabrowser.R
+import android.content.res.Configuration
+import android.os.Bundle
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.data.GitHubUpdateManager
+import com.kododake.aabrowser.car.CarCommand
+import com.kododake.aabrowser.car.CarCommandTarget
+import com.kododake.aabrowser.car.CarKeys
+import com.example.data.IptvRepository
+import com.example.data.UpdateUiState
+import com.example.ui.ChannelsScreenState
+import com.example.ui.IptvViewModel
+import com.example.ui.StartupTarget
+import com.example.ui.components.OtaUpdateDialog
+import com.example.ui.navigation.ChannelsRoute
+import com.example.ui.navigation.FavoritesRoute
+import com.example.ui.navigation.PlayerRoute
+import com.example.ui.navigation.PlaylistsRoute
+import com.example.ui.navigation.RecordingPlayerRoute
+import com.example.ui.navigation.RecordingsRoute
+import com.example.ui.navigation.SettingsRoute
+import com.example.ui.navigation.SnrtRoute
+import com.example.ui.navigation.VenolieRoute
+import com.example.ui.screens.ChannelsScreen
+import com.example.ui.screens.PlayerScreen
+import com.example.ui.screens.PlaylistsScreen
+import com.example.ui.screens.RecordingPlayerScreen
+import com.example.ui.screens.RecordingsScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SnrtScreen
+import com.example.ui.screens.VenoliePlayerScreen
+import com.example.ui.theme.LiveIptvTheme
+import kotlinx.coroutines.delay
+
+class MainActivity : ComponentActivity(), CarCommandTarget {
+
+    /** Dans le lecteur : suivant/précédent changent de chaîne, OK met en pause. */
+    override fun onCarCommand(command: CarCommand): Boolean {
+        if (command == CarCommand.BACK) {
+            onBackPressedDispatcher.onBackPressed()
+            return true
+        }
+        val handler = activeKeyEventHandler ?: return false
+        val code = when (command) {
+            CarCommand.NEXT -> KeyEvent.KEYCODE_CHANNEL_UP
+            CarCommand.PREVIOUS -> KeyEvent.KEYCODE_CHANNEL_DOWN
+            else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
+        val handled = handler(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        if (handled) handler(KeyEvent(KeyEvent.ACTION_UP, code))
+        return handled
+    }
+
+    private var isInPipState by mutableStateOf(false)
+    private var pipLeaveTrigger by mutableIntStateOf(0)
+    private var activeKeyEventHandler: ((KeyEvent) -> Boolean)? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val sharedViewModel: IptvViewModel = viewModel()
+            val rootSettings by sharedViewModel.settings.collectAsStateWithLifecycle()
+            LiveIptvTheme(themeMode = rootSettings.themeMode) {
+                LiveIptvNavHost(
+                    isInPipMode = isInPipState,
+                    pipLeaveTrigger = pipLeaveTrigger,
+                    onRegisterKeyHandler = { handler -> activeKeyEventHandler = handler },
+                    viewModel = sharedViewModel
+                )
+            }
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (CarKeys.onKey(event)) return true
+        val handler = activeKeyEventHandler
+        if (handler != null && handler(event)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        pipLeaveTrigger++
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isInPipState = isInPictureInPictureMode
+    }
+}
+
+@Composable
+private fun LiveIptvNavHost(
+    isInPipMode: Boolean,
+    pipLeaveTrigger: Int,
+    onRegisterKeyHandler: (((KeyEvent) -> Boolean)?) -> Unit,
+    viewModel: IptvViewModel = viewModel()
+) {
+    val startupTarget by viewModel.startupTarget.collectAsStateWithLifecycle()
+    var minSplashElapsed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        delay(1000L)
+        minSplashElapsed = true
+    }
+
+    if (!minSplashElapsed || startupTarget is StartupTarget.Loading) {
+        SplashBannerScreen()
+        return
+    }
+
+    val navController = rememberNavController()
+
+    val startDestination: Any = remember(startupTarget) {
+        when (val target = startupTarget) {
+            is StartupTarget.Player -> PlayerRoute(
+                playlistId = IptvRepository.ALL_PLAYLISTS_ID,
+                channelId = target.channel.id
+            )
+            else -> PlaylistsRoute
+        }
+    }
+
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val globalUpdateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val showGlobalUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
+    val globalSettings by viewModel.settings.collectAsStateWithLifecycle()
+    val availableUpdateTag = (globalUpdateState as? UpdateUiState.Available)?.release?.tagName
+    val latestUpdateState = androidx.compose.runtime.rememberUpdatedState(globalUpdateState)
+    var screenKeyHandler by remember { mutableStateOf<((KeyEvent) -> Boolean)?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME &&
+                latestUpdateState.value is UpdateUiState.NeedsInstallPermission &&
+                GitHubUpdateManager.canInstallPackages(context)
+            ) {
+                viewModel.retryInstallDownloadedApk(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    DisposableEffect(screenKeyHandler) {
+        onRegisterKeyHandler(screenKeyHandler)
+        onDispose { onRegisterKeyHandler(null) }
+    }
+
+    fun navigateTopTab(route: Any) {
+        navController.navigate(route) {
+            popUpTo<PlaylistsRoute> { inclusive = false }
+            launchSingleTop = true
+        }
+    }
+
+    fun navigateToChannelsGrid() {
+        viewModel.resetChannelFilters()
+        navigateTopTab(ChannelsRoute(playlistId = IptvRepository.ALL_PLAYLISTS_ID, showTopNav = true))
+    }
+
+    NavHost(
+        navController = navController,
+        startDestination = startDestination,
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None }
+    ) {
+        composable<PlaylistsRoute> {
+            val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+            val favoriteChannels by viewModel.favoriteChannels.collectAsStateWithLifecycle()
+            val recentChannels by viewModel.recentChannels.collectAsStateWithLifecycle()
+            val firstChannel by viewModel.firstChannel.collectAsStateWithLifecycle()
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+            val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+            val snrtChannels by viewModel.snrtChannels.collectAsStateWithLifecycle()
+            val marocBouquet by viewModel.marocBouquet.collectAsStateWithLifecycle()
+            val allChannelCount by viewModel.allChannelCount.collectAsStateWithLifecycle()
+            val homeChannelsPreview by viewModel.homeChannelsPreview.collectAsStateWithLifecycle()
+
+            PlaylistsScreen(
+                playlists = playlists,
+                favoriteChannels = favoriteChannels,
+                recentChannels = recentChannels,
+                firstChannel = firstChannel,
+                homeChannelsPreview = homeChannelsPreview,
+                showLogos = settings.showLogos,
+                isBusy = isBusy,
+                feedbackMessage = feedbackMessage,
+                onClearFeedback = viewModel::clearFeedback,
+                onNavigateChannels = { navigateToChannelsGrid() },
+                onNavigateFavorites = {
+                    viewModel.resetChannelFilters()
+                    navigateTopTab(FavoritesRoute)
+                },
+                onNavigateRecordings = { navigateTopTab(RecordingsRoute) },
+                onNavigateSettings = { navigateTopTab(SettingsRoute) },
+                onOpenPlaylist = { playlist ->
+                    viewModel.resetChannelFilters()
+                    navController.navigate(ChannelsRoute(playlistId = playlist.id))
+                },
+                onPlayChannel = { channel ->
+                    navController.navigate(
+                        PlayerRoute(
+                            playlistId = IptvRepository.ALL_PLAYLISTS_ID,
+                            channelId = channel.id
+                        )
+                    )
+                },
+                onRefreshPlaylist = { playlist -> viewModel.refreshPlaylist(playlist.id) },
+                onRenamePlaylist = { playlist, newName -> viewModel.renamePlaylist(playlist.id, newName) },
+                onDeletePlaylist = { playlist -> viewModel.deletePlaylist(playlist.id) },
+                updateBadgeTag = availableUpdateTag,
+                onClickUpdateBadge = { viewModel.openUpdateDialog(forceCheck = false) },
+                snrtChannels = snrtChannels,
+                marocBouquet = marocBouquet,
+                onPlayMarocEntry = { entry ->
+                    if (entry.entityId != null) {
+                        navController.navigate(
+                            PlayerRoute(
+                                playlistId = IptvRepository.ALL_PLAYLISTS_ID,
+                                channelId = entry.entityId
+                            )
+                        )
+                    } else if (entry.snrtChannel != null) {
+                        viewModel.openSnrtChannel(entry.snrtChannel) { _, channelId ->
+                            navController.navigate(
+                                PlayerRoute(
+                                    playlistId = IptvRepository.ALL_PLAYLISTS_ID,
+                                    channelId = channelId
+                                )
+                            )
+                        }
+                    }
+                },
+                onPlaySnrtChannel = { snrtChannel ->
+                    viewModel.openSnrtChannel(snrtChannel) { _, channelId ->
+                        navController.navigate(
+                            PlayerRoute(
+                                playlistId = IptvRepository.ALL_PLAYLISTS_ID,
+                                channelId = channelId
+                            )
+                        )
+                    }
+                },
+                onOpenSnrtScreen = {
+                    navController.navigate(SnrtRoute)
+                },
+                allChannelCount = allChannelCount,
+                onOpenAllChannels = { navigateToChannelsGrid() },
+                profileFirstName = settings.profileFirstName,
+                profilePhotoUri = settings.profilePhotoUri.ifBlank { null },
+                profileIsGoogleLinked = settings.profileIsGoogleLinked,
+                onSaveUserProfile = viewModel::setUserProfile,
+                onClearUserProfile = viewModel::clearUserProfile
+            )
+        }
+
+        composable<SnrtRoute> {
+            val snrtChannels by viewModel.snrtChannels.collectAsStateWithLifecycle()
+            val marocBouquet by viewModel.marocBouquet.collectAsStateWithLifecycle()
+            val configSource by viewModel.snrtConfigSource.collectAsStateWithLifecycle()
+            val isRefreshing by viewModel.snrtRefreshing.collectAsStateWithLifecycle()
+            val statusMessage by viewModel.snrtStatusMessage.collectAsStateWithLifecycle()
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+            SnrtScreen(
+                channels = snrtChannels,
+                bouquetEntries = marocBouquet,
+                configSource = configSource,
+                isRefreshing = isRefreshing,
+                showLogos = settings.showLogos,
+                statusMessage = statusMessage,
+                feedbackMessage = feedbackMessage,
+                onClearFeedback = viewModel::clearFeedback,
+                onRefreshConfig = viewModel::refreshSnrtConfig,
+                onPlayMarocEntry = { entry ->
+                    if (entry.entityId != null) {
+                        navController.navigate(
+                            PlayerRoute(
+                                playlistId = IptvRepository.ALL_PLAYLISTS_ID,
+                                channelId = entry.entityId
+                            )
+                        )
+                    } else if (entry.snrtChannel != null) {
+                        viewModel.openSnrtChannel(entry.snrtChannel) { _, channelId ->
+                            navController.navigate(
+                                PlayerRoute(
+                                    playlistId = IptvRepository.ALL_PLAYLISTS_ID,
+                                    channelId = channelId
+                                )
+                            )
+                        }
+                    }
+                },
+                onPlayChannel = { snrtChannel ->
+                    viewModel.openSnrtChannel(snrtChannel) { _, channelId ->
+                        navController.navigate(
+                            PlayerRoute(
+                                playlistId = IptvRepository.ALL_PLAYLISTS_ID,
+                                channelId = channelId
+                            )
+                        )
+                    }
+                },
+                onOpenVenolieAlAoula = {
+                    navController.navigate(VenolieRoute)
+                },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<VenolieRoute> {
+            VenoliePlayerScreen(
+                onBack = { navController.popBackStack() },
+                onRegisterKeyHandler = { handler -> screenKeyHandler = handler }
+            )
+        }
+
+        composable<FavoritesRoute> {
+            val state by remember {
+                viewModel.observeFavoritesState()
+            }.collectAsStateWithLifecycle(initialValue = ChannelsScreenState(favoritesOnly = true))
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+            val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+            ChannelsScreen(
+                state = state,
+                showLogos = settings.showLogos,
+                isBusy = isBusy,
+                feedbackMessage = feedbackMessage,
+                onClearFeedback = viewModel::clearFeedback,
+                onBack = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(PlaylistsRoute) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
+                },
+                showTopNav = true,
+                onNavigateHome = { navigateTopTab(PlaylistsRoute) },
+                onNavigateChannels = { navigateToChannelsGrid() },
+                onNavigateRecordings = { navigateTopTab(RecordingsRoute) },
+                onNavigateSettings = { navigateTopTab(SettingsRoute) },
+                onSearchChange = viewModel::setSearchQuery,
+                onSelectGroup = viewModel::setSelectedGroup,
+                onLoadMore = viewModel::loadMoreChannels,
+                onRefresh = {},
+                onOpenChannel = { channel ->
+                    navController.navigate(
+                        PlayerRoute(
+                            playlistId = channel.playlistId,
+                            channelId = channel.id,
+                            searchQuery = state.searchQuery,
+                            favoritesOnly = true
+                        )
+                    )
+                },
+                onToggleFavorite = viewModel::toggleFavorite,
+                onStartRecording = viewModel::toggleRecording,
+                updateBadgeTag = availableUpdateTag,
+                onClickUpdateBadge = { viewModel.openUpdateDialog(forceCheck = false) }
+            )
+        }
+
+        composable<ChannelsRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<ChannelsRoute>()
+            val state by remember(route.playlistId) {
+                viewModel.observeChannelsState(route.playlistId)
+            }.collectAsStateWithLifecycle(initialValue = ChannelsScreenState())
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+            val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+            ChannelsScreen(
+                state = state,
+                showLogos = settings.showLogos,
+                isBusy = isBusy,
+                feedbackMessage = feedbackMessage,
+                onClearFeedback = viewModel::clearFeedback,
+                onBack = { navController.popBackStack() },
+                showTopNav = route.showTopNav,
+                onNavigateHome = { navigateTopTab(PlaylistsRoute) },
+                onNavigateFavorites = {
+                    viewModel.resetChannelFilters()
+                    navigateTopTab(FavoritesRoute)
+                },
+                onNavigateRecordings = { navigateTopTab(RecordingsRoute) },
+                onNavigateSettings = { navigateTopTab(SettingsRoute) },
+                onSearchChange = viewModel::setSearchQuery,
+                onSelectGroup = viewModel::setSelectedGroup,
+                onLoadMore = viewModel::loadMoreChannels,
+                onRefresh = {
+                    if (route.playlistId <= 0L) {
+                        viewModel.refreshAllPlaylists()
+                    } else {
+                        viewModel.refreshPlaylist(route.playlistId)
+                    }
+                },
+                onOpenChannel = { channel ->
+                    navController.navigate(
+                        PlayerRoute(
+                            playlistId = route.playlistId,
+                            channelId = channel.id,
+                            selectedGroup = state.selectedGroup,
+                            searchQuery = state.searchQuery,
+                            favoritesOnly = false
+                        )
+                    )
+                },
+                onToggleFavorite = viewModel::toggleFavorite,
+                onStartRecording = viewModel::toggleRecording,
+                updateBadgeTag = availableUpdateTag,
+                onClickUpdateBadge = { viewModel.openUpdateDialog(forceCheck = false) }
+            )
+        }
+
+        composable<PlayerRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<PlayerRoute>()
+            val seedChannel = remember(route.channelId, startupTarget) {
+                (startupTarget as? StartupTarget.Player)?.channel?.takeIf { it.id == route.channelId }
+            }
+
+            var playerChannels by remember(
+                route.playlistId,
+                route.channelId,
+                route.selectedGroup,
+                route.searchQuery,
+                route.favoritesOnly
+            ) {
+                mutableStateOf(if (seedChannel != null) listOf(seedChannel) else emptyList())
+            }
+
+            LaunchedEffect(
+                route.playlistId,
+                route.channelId,
+                route.selectedGroup,
+                route.searchQuery,
+                route.favoritesOnly
+            ) {
+                if (playerChannels.isEmpty()) {
+                    viewModel.getChannelById(route.channelId)?.let { single ->
+                        playerChannels = listOf(single)
+                    }
+                }
+                val fullList = viewModel.getFilteredChannelsForPlayer(
+                    playlistId = route.playlistId,
+                    selectedGroup = route.selectedGroup,
+                    searchQuery = route.searchQuery,
+                    favoritesOnly = route.favoritesOnly
+                )
+                if (fullList.isNotEmpty()) {
+                    playerChannels = fullList
+                }
+            }
+
+            val favoriteChannels by viewModel.favoriteChannels.collectAsStateWithLifecycle()
+            val favoriteChannelIds = remember(favoriteChannels) {
+                favoriteChannels.mapTo(HashSet(favoriteChannels.size)) { it.id }
+            }
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val recordingProgress by viewModel.recordingProgress.collectAsStateWithLifecycle()
+            val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+            if (playerChannels.isNotEmpty()) {
+                PlayerScreen(
+                    channels = playerChannels,
+                    initialChannelId = route.channelId,
+                    favoriteChannelIds = favoriteChannelIds,
+                    settings = settings,
+                    recordingProgress = recordingProgress,
+                    feedbackMessage = feedbackMessage,
+                    onClearFeedback = viewModel::clearFeedback,
+                    isInPipMode = isInPipMode,
+                    pipLeaveTrigger = pipLeaveTrigger,
+                    onRegisterKeyHandler = { handler -> screenKeyHandler = handler },
+                    onMarkWatched = viewModel::markChannelWatched,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onToggleRecording = viewModel::toggleRecording,
+                    onBack = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(PlaylistsRoute) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
+                    }
+                )
+            }
+        }
+
+        composable<RecordingsRoute> {
+            val recordings by viewModel.recordings.collectAsStateWithLifecycle()
+            val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+            RecordingsScreen(
+                recordings = recordings,
+                recordingsPath = viewModel.recordingsFolderPath(),
+                feedbackMessage = feedbackMessage,
+                onClearFeedback = viewModel::clearFeedback,
+                onNavigateHome = { navigateTopTab(PlaylistsRoute) },
+                onNavigateChannels = { navigateToChannelsGrid() },
+                onNavigateFavorites = {
+                    viewModel.resetChannelFilters()
+                    navigateTopTab(FavoritesRoute)
+                },
+                onNavigateSettings = { navigateTopTab(SettingsRoute) },
+                onPlayRecording = { rec ->
+                    navController.navigate(
+                        RecordingPlayerRoute(
+                            title = rec.channelName,
+                            filePath = rec.filePath
+                        )
+                    )
+                },
+                onDeleteRecording = viewModel::deleteRecording
+            )
+        }
+
+        composable<RecordingPlayerRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<RecordingPlayerRoute>()
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+
+            RecordingPlayerScreen(
+                title = route.title,
+                filePath = route.filePath,
+                settings = settings,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<SettingsRoute> {
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+            val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+            val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+            SettingsScreen(
+                settings = settings,
+                updateState = updateState,
+                recordingsPath = viewModel.recordingsFolderPath(),
+                isBusy = isBusy,
+                onAddUrl = { url, name -> viewModel.addPlaylistFromUrl(url, name) },
+                onAddFileUri = { uri -> viewModel.addPlaylistFromUri(uri) },
+                feedbackMessage = feedbackMessage,
+                onClearFeedback = viewModel::clearFeedback,
+                onNavigateHome = { navigateTopTab(PlaylistsRoute) },
+                onNavigateChannels = { navigateToChannelsGrid() },
+                onNavigateFavorites = {
+                    viewModel.resetChannelFilters()
+                    navigateTopTab(FavoritesRoute)
+                },
+                onNavigateRecordings = { navigateTopTab(RecordingsRoute) },
+                onResumeLastChange = viewModel::setResumeLast,
+                onPipEnabledChange = viewModel::setPipEnabled,
+                onBgAudioEnabledChange = viewModel::setBgAudioEnabled,
+                onShowLogosChange = viewModel::setShowLogos,
+                onBufferPresetChange = viewModel::setBufferPreset,
+                onRecLimitMinutesChange = viewModel::setRecLimitMinutes,
+                onClearRecents = viewModel::clearRecents,
+                onAspectModeChange = viewModel::setAspectMode,
+                onThemeModeChange = viewModel::setThemeMode,
+                onKeepScreenOnChange = viewModel::setKeepScreenOn,
+                onAutoPlayNextChange = viewModel::setAutoPlayNextOnError,
+                onOverlayTimeoutChange = viewModel::setOverlayTimeoutSeconds,
+                onUserAgentChange = viewModel::setCustomUserAgent,
+                onCheckUpdates = { viewModel.openUpdateDialog(forceCheck = true) },
+                onOpenUpdateDialog = { viewModel.openUpdateDialog(forceCheck = false) }
+            )
+        }
+    }
+
+    if (showGlobalUpdateDialog && !isInPipMode) {
+        val repoSlug = GitHubUpdateManager.DEFAULT_GITHUB_REPO
+        OtaUpdateDialog(
+            updateState = globalUpdateState,
+            githubRepo = repoSlug,
+            onUpdateNow = { viewModel.downloadAndInstallUpdate(context) },
+            onCheckAgain = { viewModel.checkForUpdates(silent = false) },
+            onOpenInstallPermission = { viewModel.openInstallPermissionSettings(context) },
+            onRetryInstall = { viewModel.retryInstallDownloadedApk(context) },
+            onOpenGithub = {
+                GitHubUpdateManager.openUrlInBrowser(
+                    context,
+                    "https://github.com/$repoSlug/releases"
+                )
+            },
+            onDismiss = viewModel::dismissUpdateDialog
+        )
+    }
+}
+
+@Composable
+private fun SplashBannerScreen() {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .testTag("splash_screen")
+    ) {
+        Image(
+            painter = painterResource(R.drawable.img_splash_hd_1797618395277),
+            contentDescription = stringResource(R.string.iptv_app_name),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("splash_banner_image")
+        )
+    }
+}

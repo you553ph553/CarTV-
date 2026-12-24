@@ -99,10 +99,10 @@ jobs:
           path: ${{ steps.meta.outputs.apk_path }}
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: AABrowser + LiveIPTV ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
           make_latest: "true"

@@ -2,7 +2,7 @@ package com.example
 
 import com.example.BuildConfig
 import android.app.Application
-import com.kododake.aabrowser.car.CarKeys
+import com.example.car.CarKeys
 import android.content.ComponentCallbacks2
 import coil.Coil
 import coil.ImageLoader

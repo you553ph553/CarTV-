@@ -11,9 +11,10 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.car.CarCommand
+import com.example.car.CarKeys
 
 class KeepAliveService : Service() {
 
@@ -22,13 +23,29 @@ class KeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                CarKeys.setKeepAliveActive(false)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_PREV -> {
+                CarKeys.dispatchExternalCommand(CarCommand.PREVIOUS)
+                return START_STICKY
+            }
+            ACTION_NEXT -> {
+                CarKeys.dispatchExternalCommand(CarCommand.NEXT)
+                return START_STICKY
+            }
+            ACTION_PLAY_PAUSE -> {
+                CarKeys.dispatchExternalCommand(CarCommand.SELECT)
+                return START_STICKY
+            }
         }
 
         val channelTitle = intent?.getStringExtra(EXTRA_TITLE) ?: "Lecture en cours"
         ensureNotificationChannel()
+        CarKeys.setKeepAliveActive(isBgAudioActive)
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             this.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -40,12 +57,48 @@ class KeepAliveService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val prevPending = serviceActionPendingIntent(1, ACTION_PREV)
+        val playPausePending = serviceActionPendingIntent(2, ACTION_PLAY_PAUSE)
+        val nextPending = serviceActionPendingIntent(3, ACTION_NEXT)
+
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        val notification: Notification = builder
             .setContentTitle(getString(R.string.iptv_app_name))
             .setContentText(channelTitle)
             .setSmallIcon(R.mipmap.iptv_ic_launcher)
             .setOngoing(true)
             .setContentIntent(pendingIntent)
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_previous,
+                    getString(R.string.prev_channel),
+                    prevPending
+                ).build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_play,
+                    "Lecture / Pause",
+                    playPausePending
+                ).build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_next,
+                    getString(R.string.next_channel),
+                    nextPending
+                ).build()
+            )
+            .setStyle(
+                Notification.MediaStyle()
+                    .setMediaSession(CarKeys.sessionToken)
+                    .setShowActionsInCompactView(0, 1, 2)
+            )
             .build()
 
         runCatching {
@@ -66,7 +119,20 @@ class KeepAliveService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun serviceActionPendingIntent(requestCode: Int, action: String): PendingIntent {
+        val actionIntent = Intent(this, KeepAliveService::class.java).apply {
+            this.action = action
+        }
+        return PendingIntent.getService(
+            this,
+            requestCode,
+            actionIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     override fun onDestroy() {
+        CarKeys.setKeepAliveActive(false)
         releaseWakeLock()
         super.onDestroy()
     }
@@ -109,6 +175,9 @@ class KeepAliveService : Service() {
         private const val CHANNEL_ID = "live_iptv_keepalive"
         private const val NOTIFICATION_ID = 2001
         private const val ACTION_STOP = "com.example.service.STOP"
+        private const val ACTION_PREV = "com.example.service.PREV"
+        private const val ACTION_NEXT = "com.example.service.NEXT"
+        private const val ACTION_PLAY_PAUSE = "com.example.service.PLAY_PAUSE"
         private const val EXTRA_TITLE = "extra_title"
 
         @Volatile
@@ -122,6 +191,7 @@ class KeepAliveService : Service() {
         fun update(context: Context, isRecording: Boolean, isBgAudio: Boolean) {
             isRecordingActive = isRecording
             isBgAudioActive = isBgAudio
+            CarKeys.setKeepAliveActive(isBgAudio)
             val app = context.applicationContext
             if (isRecording || isBgAudio) {
                 val title = if (isRecording) {

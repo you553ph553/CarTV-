@@ -85,6 +85,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.example.R
+import com.example.car.CarKeys
 import com.example.data.SnrtChannels
 import com.example.data.VenolieStreamExtractor
 import com.example.data.VenolieStreamExtractor.StreamFormat
@@ -148,7 +149,21 @@ fun VenoliePlayerScreen(
         }
     }
 
-    val handleKeyEvent: (KeyEvent) -> Boolean = remember(uiState, showOverlay, webViewRef) {
+    // Build ExoPlayer strictly when native playback is active, yielding audio focus to other apps
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var pausedByAudioFocusLoss by remember { mutableStateOf(false) }
+    val exoPlayer = remember(context) {
+        ExoPlayer.Builder(context)
+            .setRenderersFactory(PlayerHolder.createRenderersFactory(context))
+            .setAudioAttributes(PlayerHolder.MEDIA_AUDIO_ATTRIBUTES, /* handleAudioFocus = */ true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .apply {
+                playWhenReady = true
+            }
+    }
+
+    val handleKeyEvent: (KeyEvent) -> Boolean = remember(uiState, showOverlay, webViewRef, exoPlayer) {
         { event ->
             if (event.action != KeyEvent.ACTION_DOWN) {
                 false
@@ -185,8 +200,16 @@ fun VenoliePlayerScreen(
                         }
                     }
 
-                    KeyEvent.KEYCODE_DPAD_UP,
                     KeyEvent.KEYCODE_CHANNEL_UP -> {
+                        if (uiState !is VenoliePlayerUiState.Error) {
+                            viewModel.zapNext()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_UP -> {
                         if (!showOverlay && uiState !is VenoliePlayerUiState.Error) {
                             viewModel.zapNext()
                             true
@@ -195,13 +218,43 @@ fun VenoliePlayerScreen(
                         }
                     }
 
-                    KeyEvent.KEYCODE_DPAD_DOWN,
                     KeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                        if (uiState !is VenoliePlayerUiState.Error) {
+                            viewModel.zapPrevious()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
                         if (!showOverlay && uiState !is VenoliePlayerUiState.Error) {
                             viewModel.zapPrevious()
                             true
                         } else {
                             false
+                        }
+                    }
+
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                    KeyEvent.KEYCODE_MEDIA_PLAY,
+                    KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                        when (uiState) {
+                            is VenoliePlayerUiState.NativeReady -> {
+                                val play = when (event.keyCode) {
+                                    KeyEvent.KEYCODE_MEDIA_PLAY -> true
+                                    KeyEvent.KEYCODE_MEDIA_PAUSE -> false
+                                    else -> !exoPlayer.playWhenReady
+                                }
+                                exoPlayer.playWhenReady = play
+                                CarKeys.updatePlaybackState(isPlaying = play, isBuffering = false)
+                                true
+                            }
+                            is VenoliePlayerUiState.WebViewFallback -> {
+                                toggleWebViewPlayPause(webViewRef)
+                                true
+                            }
+                            else -> false
                         }
                     }
 
@@ -211,9 +264,38 @@ fun VenoliePlayerScreen(
         }
     }
 
+    LaunchedEffect(uiState) {
+        when (val s = uiState) {
+            is VenoliePlayerUiState.NativeReady -> {
+                CarKeys.updateNowPlaying(
+                    title = s.channelName,
+                    group = "SNRT",
+                    index = s.channelIndex,
+                    total = s.totalChannels,
+                    isPlaying = exoPlayer.playWhenReady,
+                    isBuffering = isBuffering
+                )
+            }
+            is VenoliePlayerUiState.WebViewFallback -> {
+                CarKeys.updateNowPlaying(
+                    title = s.channelName,
+                    group = "SNRT · WebView",
+                    index = s.channelIndex,
+                    total = s.totalChannels,
+                    isPlaying = true,
+                    isBuffering = false
+                )
+            }
+            else -> Unit
+        }
+    }
+
     DisposableEffect(handleKeyEvent) {
         onRegisterKeyHandler(handleKeyEvent)
-        onDispose { onRegisterKeyHandler(null) }
+        onDispose {
+            onRegisterKeyHandler(null)
+            CarKeys.clearNowPlaying()
+        }
     }
 
     BackHandler {
@@ -224,20 +306,6 @@ fun VenoliePlayerScreen(
         }
     }
 
-    // Build ExoPlayer strictly when native playback is active, yielding audio focus to other apps
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    var pausedByAudioFocusLoss by remember { mutableStateOf(false) }
-    val exoPlayer = remember(context) {
-        ExoPlayer.Builder(context)
-            .setRenderersFactory(PlayerHolder.createRenderersFactory(context))
-            .setAudioAttributes(PlayerHolder.MEDIA_AUDIO_ATTRIBUTES, /* handleAudioFocus = */ true)
-            .setHandleAudioBecomingNoisy(true)
-            .build()
-            .apply {
-                playWhenReady = true
-            }
-    }
-
     DisposableEffect(exoPlayer, lifecycleOwner) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -246,6 +314,10 @@ fun VenoliePlayerScreen(
                 if (state == Player.STATE_READY) {
                     VenolieStreamExtractor.logI("[PLAYER] ExoPlayer STATE_READY — playback active")
                 }
+                CarKeys.updatePlaybackState(
+                    isPlaying = exoPlayer.playWhenReady && state != Player.STATE_ENDED,
+                    isBuffering = isBuffering
+                )
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -254,6 +326,10 @@ fun VenoliePlayerScreen(
                 } else if (playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
                     pausedByAudioFocusLoss = false
                 }
+                CarKeys.updatePlaybackState(
+                    isPlaying = playWhenReady,
+                    isBuffering = isBuffering
+                )
             }
 
             override fun onPlayerError(error: PlaybackException) {

@@ -42,9 +42,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.data.GitHubUpdateManager
-import com.kododake.aabrowser.car.CarCommand
-import com.kododake.aabrowser.car.CarCommandTarget
-import com.kododake.aabrowser.car.CarKeys
+import com.example.car.CarCommand
+import com.example.car.CarCommandTarget
+import com.example.car.CarKeys
 import com.example.data.IptvRepository
 import com.example.data.UpdateUiState
 import com.example.ui.ChannelsScreenState
@@ -73,7 +73,9 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity(), CarCommandTarget {
 
-    /** Dans le lecteur : suivant/précédent changent de chaîne, OK met en pause. */
+    override fun isPlayerActive(): Boolean = activeKeyEventHandler != null
+
+    /** Dans le lecteur : suivant/précédent changent de chaîne, lecture/pause répond immédiatement. */
     override fun onCarCommand(command: CarCommand): Boolean {
         if (command == CarCommand.BACK) {
             onBackPressedDispatcher.onBackPressed()
@@ -83,6 +85,8 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
         val code = when (command) {
             CarCommand.NEXT -> KeyEvent.KEYCODE_CHANNEL_UP
             CarCommand.PREVIOUS -> KeyEvent.KEYCODE_CHANNEL_DOWN
+            CarCommand.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+            CarCommand.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
             else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
         }
         val handled = handler(KeyEvent(KeyEvent.ACTION_DOWN, code))

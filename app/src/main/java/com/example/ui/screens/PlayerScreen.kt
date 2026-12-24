@@ -123,6 +123,7 @@ import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.example.R
+import com.example.car.CarKeys
 import com.example.data.AppSettings
 import com.example.data.AspectMode
 import com.example.data.ChannelEntity
@@ -397,23 +398,65 @@ fun PlayerScreen(
             return@rememberUpdatedState true
         }
 
-        if (isInPipMode || showChannelPicker || showQualityDialog || event.action != KeyEvent.ACTION_DOWN) {
+        if (event.action != KeyEvent.ACTION_DOWN) {
             return@rememberUpdatedState false
         }
         val isFirst = event.repeatCount == 0
 
+        // Steering-wheel / media-track controls MUST work even in PiP or background audio!
         when (keyCode) {
-            // CH+ / CH- (and PAGE_UP / PAGE_DOWN fallback used by some TV remotes)
             KeyEvent.KEYCODE_CHANNEL_UP,
             KeyEvent.KEYCODE_PAGE_UP -> {
-                zap(1)
-                return@rememberUpdatedState true
+                if (!showChannelPicker && !showQualityDialog) {
+                    zap(1)
+                    return@rememberUpdatedState true
+                }
             }
             KeyEvent.KEYCODE_CHANNEL_DOWN,
             KeyEvent.KEYCODE_PAGE_DOWN -> {
-                zap(-1)
+                if (!showChannelPicker && !showQualityDialog) {
+                    zap(-1)
+                    return@rememberUpdatedState true
+                }
+            }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_PLAY,
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                if (isFirst) {
+                    val play = when (keyCode) {
+                        KeyEvent.KEYCODE_MEDIA_PLAY -> true
+                        KeyEvent.KEYCODE_MEDIA_PAUSE -> false
+                        else -> !exoPlayer.playWhenReady
+                    }
+                    if (play) {
+                        PlayerHolder.clearPauseFlags()
+                    } else {
+                        PlayerHolder.pausedByUser = true
+                        PlayerHolder.keepAlive = false
+                        forceBgAudioOnStop = false
+                        KeepAliveService.update(
+                            context = context,
+                            isRecording = KeepAliveService.isRecordingActive,
+                            isBgAudio = false
+                        )
+                    }
+                    exoPlayer.playWhenReady = play
+                    CarKeys.updatePlaybackState(isPlaying = play, isBuffering = false)
+                    infoBannerOverride = (if (play) "Lecture" else "Pause") to currentChannel?.name
+                    if (!isInPipMode) {
+                        showOverlay = true
+                        overlayInteractionTick++
+                    }
+                }
                 return@rememberUpdatedState true
             }
+        }
+
+        if (isInPipMode || showChannelPicker || showQualityDialog) {
+            return@rememberUpdatedState false
+        }
+
+        when (keyCode) {
             KeyEvent.KEYCODE_LAST_CHANNEL -> {
                 if (isFirst && prevChannelId > 0L) {
                     val idx = channels.indexOfFirst { it.id == prevChannelId }
@@ -448,36 +491,6 @@ fun PlayerScreen(
                 if (isFirst) {
                     showOverlay = false
                     showChannelPicker = true
-                }
-                return@rememberUpdatedState true
-            }
-
-            // Play / Pause remote keys
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            KeyEvent.KEYCODE_MEDIA_PLAY,
-            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                if (isFirst) {
-                    val play = when (keyCode) {
-                        KeyEvent.KEYCODE_MEDIA_PLAY -> true
-                        KeyEvent.KEYCODE_MEDIA_PAUSE -> false
-                        else -> !exoPlayer.playWhenReady
-                    }
-                    if (play) {
-                        PlayerHolder.clearPauseFlags()
-                    } else {
-                        PlayerHolder.pausedByUser = true
-                        PlayerHolder.keepAlive = false
-                        forceBgAudioOnStop = false
-                        KeepAliveService.update(
-                            context = context,
-                            isRecording = KeepAliveService.isRecordingActive,
-                            isBgAudio = false
-                        )
-                    }
-                    exoPlayer.playWhenReady = play
-                    infoBannerOverride = (if (play) "Lecture" else "Pause") to currentChannel?.name
-                    showOverlay = true
-                    overlayInteractionTick++
                 }
                 return@rememberUpdatedState true
             }
@@ -541,7 +554,25 @@ fun PlayerScreen(
 
     DisposableEffect(Unit) {
         onRegisterKeyHandler { event -> latestHandler(event) }
-        onDispose { onRegisterKeyHandler(null) }
+        onDispose {
+            onRegisterKeyHandler(null)
+            if (!KeepAliveService.isBgAudioActive && !isInPipMode) {
+                CarKeys.clearNowPlaying()
+            }
+        }
+    }
+
+    // Mirror active channel as a simulated music track for steering-wheel / Bluetooth / car head unit.
+    LaunchedEffect(currentChannel?.id, currentIndex, channels.size) {
+        val ch = currentChannel ?: return@LaunchedEffect
+        CarKeys.updateNowPlaying(
+            title = ch.name,
+            group = ch.groupTitle,
+            index = currentIndex,
+            total = channels.size,
+            isPlaying = exoPlayer.playWhenReady,
+            isBuffering = exoPlayer.playbackState == Player.STATE_BUFFERING
+        )
     }
 
     // Apply digit buffer after 1.5s
@@ -603,6 +634,10 @@ fun PlayerScreen(
                     infoBannerOverride = null
                     reconnectCount = 0
                 }
+                CarKeys.updatePlaybackState(
+                    isPlaying = exoPlayer.playWhenReady && playbackState != Player.STATE_ENDED,
+                    isBuffering = playbackState == Player.STATE_BUFFERING
+                )
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -610,6 +645,10 @@ fun PlayerScreen(
                     forceBgAudioOnStop = false
                     infoBannerOverride = "En pause — autre audio actif" to currentChannel?.name
                 }
+                CarKeys.updatePlaybackState(
+                    isPlaying = playWhenReady,
+                    isBuffering = exoPlayer.playbackState == Player.STATE_BUFFERING
+                )
             }
 
             override fun onTracksChanged(tracks: Tracks) {

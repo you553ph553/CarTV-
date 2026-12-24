@@ -3,23 +3,13 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
-
-    <queries>
-        <package android:name="com.kododake.aaanything" />
-    </queries>
 
     <application
         android:name="com.example.LiveIptvApplication"
@@ -50,12 +40,14 @@
             android:resource="@xml/automotive_app_desc" />
 
         <activity
-            android:name="com.kododake.aabrowser.LauncherActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|layoutDirection|keyboard|keyboardHidden|navigation"
+            android:name="com.example.MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|density|uiMode|layoutDirection|keyboard|navigation"
             android:exported="true"
+            android:label="@string/app_name"
             android:launchMode="singleTop"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.AABrowser">
+            android:supportsPictureInPicture="true"
+            android:theme="@style/Theme.MyApplication">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -74,65 +66,10 @@
             <meta-data android:name="android.max_aspect" android:value="5.0" />
         </activity>
 
-        <activity
-            android:name="com.example.MainActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|keyboard|navigation"
-            android:exported="false"
-            android:label="@string/iptv_app_name"
-            android:launchMode="singleTop"
-            android:resizeableActivity="true"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.MyApplication" />
-
         <service
             android:name="com.example.service.KeepAliveService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
-
-        <activity
-            android:name="com.kododake.aabrowser.MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|layoutDirection|locale|keyboard|keyboardHidden|navigation"
-            android:exported="true"
-            android:label="@string/chooser_browser"
-            android:launchMode="singleTop"
-            android:resizeableActivity="true"
-            android:theme="@style/Theme.AABrowser"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <category android:name="android.intent.category.CAR_LAUNCHER" />
-                <category android:name="androidx.car.app.category.NAVIGATION" />
-                <category android:name="android.intent.category.APP_MAPS" />
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-            </intent-filter>
-            <layout
-                android:defaultHeight="480dp"
-                android:defaultWidth="800dp"
-                android:gravity="fill"
-                android:minHeight="1dp"
-                android:minWidth="1dp" />
-            <meta-data android:name="distractionOptimized" android:value="true" />
-            <meta-data android:name="android.max_aspect" android:value="5.0" />
-        </activity>
-
-        <activity
-            android:name="com.kododake.aabrowser.ShareBookmarkActivity"
-            android:description="@string/share_bookmark_activity_description"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/share_bookmark_activity_label"
-            android:launchMode="singleTop"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
-        </activity>
 
     </application>
 

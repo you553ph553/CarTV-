@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">AABrowser + LiveIPTV</string>
+    <string name="app_name">LiveIPTV</string>
     <string name="iptv_app_name">LiveIPTV</string>
     <string name="chooser_title">Choisir une application</string>
     <string name="chooser_browser">AABrowser</string>

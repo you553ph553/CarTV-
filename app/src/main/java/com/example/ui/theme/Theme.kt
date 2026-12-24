@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.data.ThemeMode
-import com.kododake.aabrowser.model.AppThemeMode
 
 private val FallbackDarkColorScheme = darkColorScheme(
     primary = Color(0xFF9FCAFF),
@@ -175,19 +174,6 @@ fun MaterialYouTheme(
             content = content
         )
     }
-}
-
-@Composable
-fun AABrowserTheme(
-    themeMode: AppThemeMode = AppThemeMode.AUTO,
-    content: @Composable () -> Unit
-) {
-    val useDark = when (themeMode) {
-        AppThemeMode.DARK -> true
-        AppThemeMode.LIGHT -> false
-        AppThemeMode.AUTO -> isSystemInDarkTheme()
-    }
-    MaterialYouTheme(useDark = useDark, dynamicColor = true, content = content)
 }
 
 @Composable

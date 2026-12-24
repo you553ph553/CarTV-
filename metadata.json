@@ -1,6 +1,6 @@
 {
-  "name": "AABrowser + LiveIPTV",
-  "description": "Navigateur Android Auto et lecteur IPTV réunis, pilotables avec les boutons du volant.",
+  "name": "LiveIPTV",
+  "description": "Lecteur IPTV Material You compatible Android Auto, pilotable au tactile et avec les boutons piste suivante/précédente du volant.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -6,7 +6,7 @@
     <string name="chooser_browser_desc">Navigateur web optimisé voiture</string>
     <string name="chooser_iptv">LiveIPTV</string>
     <string name="chooser_iptv_desc">Chaînes en direct, SNRT &amp; playlists M3U</string>
-    <string name="chooser_hint">Volant : ⏭/⏮ naviguer · ⏯ valider · 2× ⏯ retour</string>
+    <string name="chooser_hint">Tactile ou volant : ⏭/⏮ naviguer · ⏯ valider · 2× ⏯ retour</string>
     <string name="chooser_last_button">Dernier bouton reçu : %1$s</string>
 
     <!-- Navigation LiveIPTV -->

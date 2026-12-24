@@ -28,6 +28,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -412,213 +413,281 @@ private fun AABrowserScreen(
                 tonalElevation = 2.dp
             ) {
                 Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        IconButton(
-                            onClick = {
-                                if (webViewRef?.canGoBack() == true) webViewRef?.goBack()
-                                else if (activeTab.url.isNotBlank()) {
-                                    addressText = ""
-                                    updateActiveTab(url = "", title = "Accueil")
-                                } else onExitBrowser()
-                            },
-                            modifier = Modifier.testTag("browser_back_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.menu_back),
-                                tint = colorScheme.onSurface
-                            )
-                        }
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val isCompactBar = maxWidth < 640.dp
 
-                        IconButton(
-                            onClick = { webViewRef?.goForward() },
-                            enabled = canGoForward,
-                            modifier = Modifier.testTag("browser_forward_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = "Suivant",
-                                tint = if (canGoForward) colorScheme.onSurface
-                                else colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                            )
-                        }
-
-                        IconButton(
-                            onClick = {
-                                addressText = homePage
-                                updateActiveTab(
-                                    url = homePage,
-                                    title = if (homePage.isBlank()) "Accueil" else BookmarkUrlFormatter.displayTitleForUrl(homePage)
-                                )
-                                if (homePage.isNotBlank()) webViewRef?.loadUrl(homePage)
-                            },
-                            modifier = Modifier.testTag("browser_home_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Home,
-                                contentDescription = stringResource(R.string.nav_home),
-                                tint = colorScheme.onSurface
-                            )
-                        }
-
-                        // Pill Omnibox
-                        Surface(
-                            shape = CircleShape,
-                            color = colorScheme.surfaceContainerHighest,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .padding(horizontal = 4.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        val omniboxField: @Composable (Modifier) -> Unit = { pillModifier ->
+                            Surface(
+                                shape = CircleShape,
+                                color = colorScheme.surfaceContainerHighest,
+                                modifier = pillModifier.height(48.dp)
                             ) {
-                                Icon(
-                                    imageVector = when {
-                                        activeTab.url.isBlank() -> Icons.Rounded.Search
-                                        isHttps -> Icons.Rounded.Lock
-                                        else -> Icons.Rounded.Warning
-                                    },
-                                    contentDescription = if (activeTab.url.isBlank()) {
-                                        stringResource(R.string.menu_address_label)
-                                    } else stringResource(
-                                        if (isHttps) R.string.secure_connection else R.string.insecure_connection
-                                    ),
-                                    tint = when {
-                                        activeTab.url.isBlank() -> colorScheme.onSurfaceVariant
-                                        isHttps -> colorScheme.primary
-                                        else -> colorScheme.error
-                                    },
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                BasicTextField(
-                                    value = addressText,
-                                    onValueChange = { addressText = it },
-                                    singleLine = true,
-                                    textStyle = TextStyle(
-                                        color = colorScheme.onSurface,
-                                        fontSize = 14.sp
-                                    ),
-                                    cursorBrush = SolidColor(colorScheme.primary),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                                    keyboardActions = KeyboardActions(onGo = { navigateTo(addressText) }),
-                                    decorationBox = { inner ->
-                                        if (addressText.isEmpty()) {
-                                            Text(
-                                                text = stringResource(R.string.menu_address_label),
-                                                color = colorScheme.onSurfaceVariant,
-                                                fontSize = 14.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = when {
+                                            activeTab.url.isBlank() -> Icons.Rounded.Search
+                                            isHttps -> Icons.Rounded.Lock
+                                            else -> Icons.Rounded.Warning
+                                        },
+                                        contentDescription = if (activeTab.url.isBlank()) {
+                                            stringResource(R.string.menu_address_label)
+                                        } else stringResource(
+                                            if (isHttps) R.string.secure_connection else R.string.insecure_connection
+                                        ),
+                                        tint = when {
+                                            activeTab.url.isBlank() -> colorScheme.onSurfaceVariant
+                                            isHttps -> colorScheme.primary
+                                            else -> colorScheme.error
+                                        },
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    BasicTextField(
+                                        value = addressText,
+                                        onValueChange = { addressText = it },
+                                        singleLine = true,
+                                        textStyle = TextStyle(
+                                            color = colorScheme.onSurface,
+                                            fontSize = 14.sp
+                                        ),
+                                        cursorBrush = SolidColor(colorScheme.primary),
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                                        keyboardActions = KeyboardActions(onGo = { navigateTo(addressText) }),
+                                        decorationBox = { inner ->
+                                            if (addressText.isEmpty()) {
+                                                Text(
+                                                    text = stringResource(R.string.menu_address_label),
+                                                    color = colorScheme.onSurfaceVariant,
+                                                    fontSize = 14.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            inner()
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("browser_address_input")
+                                    )
+                                    if (addressText.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { addressText = "" },
+                                            modifier = Modifier.testTag("browser_clear_address")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = stringResource(R.string.menu_clear_address),
+                                                tint = colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         }
-                                        inner()
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("browser_address_input")
-                                )
-                                if (addressText.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = { addressText = "" },
-                                        modifier = Modifier.testTag("browser_clear_address")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = stringResource(R.string.menu_clear_address),
-                                            tint = colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
                                     }
                                 }
                             }
                         }
 
-                        if (!isShowingStartPage) {
-                            IconButton(
-                                onClick = { webViewRef?.reload() },
-                                modifier = Modifier.testTag("browser_refresh_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = stringResource(R.string.action_refresh),
-                                    tint = colorScheme.onSurface
-                                )
-                            }
+                        val backButton: @Composable () -> Unit = {
                             IconButton(
                                 onClick = {
-                                    val url = activeTab.url
-                                    if (currentIsBookmarked) {
-                                        BrowserPreferences.removeBookmark(context, url)
-                                        Toast.makeText(context, R.string.bookmark_removed, Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        BrowserPreferences.addBookmark(context, url, activeTab.title)
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.bookmark_added, BookmarkUrlFormatter.displayTitleForUrl(url)),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                    bookmarks = BrowserPreferences.getBookmarks(context)
+                                    if (webViewRef?.canGoBack() == true) webViewRef?.goBack()
+                                    else if (activeTab.url.isNotBlank()) {
+                                        addressText = ""
+                                        updateActiveTab(url = "", title = "Accueil")
+                                    } else onExitBrowser()
                                 },
-                                modifier = Modifier.testTag("browser_bookmark_toggle")
+                                modifier = Modifier.testTag("browser_back_button")
                             ) {
                                 Icon(
-                                    imageVector = if (currentIsBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                                    contentDescription = stringResource(R.string.nav_favorites),
-                                    tint = if (currentIsBookmarked) colorScheme.primary else colorScheme.onSurface
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = stringResource(R.string.menu_back),
+                                    tint = colorScheme.onSurface
                                 )
                             }
                         }
 
-                        FilledTonalIconButton(
-                            onClick = { showTabsSheet = true },
-                            modifier = Modifier.testTag("browser_tabs_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tab,
-                                contentDescription = "Onglets (${tabs.size})"
-                            )
+                        val forwardButton: @Composable () -> Unit = {
+                            IconButton(
+                                onClick = { webViewRef?.goForward() },
+                                enabled = canGoForward,
+                                modifier = Modifier.testTag("browser_forward_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = "Suivant",
+                                    tint = if (canGoForward) colorScheme.onSurface
+                                    else colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                )
+                            }
                         }
-                        IconButton(
-                            onClick = { showBookmarksSheet = true },
-                            modifier = Modifier.testTag("browser_bookmarks_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Bookmark,
-                                contentDescription = stringResource(R.string.nav_favorites),
-                                tint = colorScheme.onSurface
-                            )
+
+                        val homeButton: @Composable () -> Unit = {
+                            IconButton(
+                                onClick = {
+                                    addressText = homePage
+                                    updateActiveTab(
+                                        url = homePage,
+                                        title = if (homePage.isBlank()) "Accueil" else BookmarkUrlFormatter.displayTitleForUrl(homePage)
+                                    )
+                                    if (homePage.isNotBlank()) webViewRef?.loadUrl(homePage)
+                                },
+                                modifier = Modifier.testTag("browser_home_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Home,
+                                    contentDescription = stringResource(R.string.nav_home),
+                                    tint = colorScheme.onSurface
+                                )
+                            }
                         }
-                        IconButton(
-                            onClick = { showSettingsSheet = true },
-                            modifier = Modifier.testTag("browser_settings_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = stringResource(R.string.nav_settings),
-                                tint = colorScheme.onSurface
-                            )
+
+                        val pageActions: @Composable () -> Unit = {
+                            if (!isShowingStartPage) {
+                                IconButton(
+                                    onClick = { webViewRef?.reload() },
+                                    modifier = Modifier.testTag("browser_refresh_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = stringResource(R.string.action_refresh),
+                                        tint = colorScheme.onSurface
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val url = activeTab.url
+                                        if (currentIsBookmarked) {
+                                            BrowserPreferences.removeBookmark(context, url)
+                                            Toast.makeText(context, R.string.bookmark_removed, Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            BrowserPreferences.addBookmark(context, url, activeTab.title)
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.bookmark_added, BookmarkUrlFormatter.displayTitleForUrl(url)),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                        bookmarks = BrowserPreferences.getBookmarks(context)
+                                    },
+                                    modifier = Modifier.testTag("browser_bookmark_toggle")
+                                ) {
+                                    Icon(
+                                        imageVector = if (currentIsBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                        contentDescription = stringResource(R.string.nav_favorites),
+                                        tint = if (currentIsBookmarked) colorScheme.primary else colorScheme.onSurface
+                                    )
+                                }
+                            }
                         }
-                        FilledTonalIconButton(
-                            onClick = onSwitchToIptv,
-                            modifier = Modifier.testTag("browser_switch_iptv_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LiveTv,
-                                contentDescription = stringResource(R.string.chooser_iptv),
-                                tint = colorScheme.primary
-                            )
+
+                        val tabsButton: @Composable () -> Unit = {
+                            FilledTonalIconButton(
+                                onClick = { showTabsSheet = true },
+                                modifier = Modifier.testTag("browser_tabs_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tab,
+                                    contentDescription = "Onglets (${tabs.size})"
+                                )
+                            }
+                        }
+
+                        val bookmarksButton: @Composable () -> Unit = {
+                            IconButton(
+                                onClick = { showBookmarksSheet = true },
+                                modifier = Modifier.testTag("browser_bookmarks_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bookmark,
+                                    contentDescription = stringResource(R.string.nav_favorites),
+                                    tint = colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        val settingsButton: @Composable () -> Unit = {
+                            IconButton(
+                                onClick = { showSettingsSheet = true },
+                                modifier = Modifier.testTag("browser_settings_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = stringResource(R.string.nav_settings),
+                                    tint = colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        val iptvButton: @Composable () -> Unit = {
+                            FilledTonalIconButton(
+                                onClick = onSwitchToIptv,
+                                modifier = Modifier.testTag("browser_switch_iptv_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LiveTv,
+                                    contentDescription = stringResource(R.string.chooser_iptv),
+                                    tint = colorScheme.primary
+                                )
+                            }
+                        }
+
+                        if (isCompactBar) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    backButton()
+                                    omniboxField(Modifier.weight(1f))
+                                    iptvButton()
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    forwardButton()
+                                    homeButton()
+                                    pageActions()
+                                    tabsButton()
+                                    bookmarksButton()
+                                    settingsButton()
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                backButton()
+                                forwardButton()
+                                homeButton()
+                                omniboxField(
+                                    Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 4.dp)
+                                )
+                                pageActions()
+                                tabsButton()
+                                bookmarksButton()
+                                settingsButton()
+                                iptvButton()
+                            }
                         }
                     }
 
@@ -1347,7 +1416,9 @@ private fun MaterialYouStartPageOverlay(
             shadowElevation = 4.dp
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

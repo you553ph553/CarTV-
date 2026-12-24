@@ -16,6 +16,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,10 +31,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -53,6 +59,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -417,12 +424,18 @@ fun VenoliePlayerScreen(
                 AndroidView(
                     modifier = Modifier
                         .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures { showOverlay = !showOverlay }
+                        }
                         .testTag("venolie_exo_player_view"),
                     factory = { ctx ->
                         (LayoutInflater.from(ctx).inflate(R.layout.view_exo_texture_player, null, false) as PlayerView).apply {
                             player = exoPlayer
                             useController = false
                             keepScreenOn = true
+                            isFocusable = false
+                            isFocusableInTouchMode = false
+                            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                             resizeMode = if (resizeModeFit) {
                                 AspectRatioFrameLayout.RESIZE_MODE_FIT
                             } else {
@@ -467,6 +480,9 @@ fun VenoliePlayerScreen(
                         sourceNote = state.sourceNote,
                         resizeModeFit = state.resizeModeFit,
                         isWebViewMode = false,
+                        onDismiss = { showOverlay = false },
+                        onPrevChannel = { viewModel.zapPrevious() },
+                        onNextChannel = { viewModel.zapNext() },
                         onToggleResize = viewModel::toggleResizeMode,
                         onToggleMode = {
                             showOverlay = false
@@ -490,6 +506,28 @@ fun VenoliePlayerScreen(
                     modifier = Modifier.testTag("venolie_webview_fallback")
                 )
 
+                if (!showOverlay) {
+                    Surface(
+                        onClick = { showOverlay = true },
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(20.dp)
+                            .size(48.dp)
+                            .testTag("venolie_webview_controls_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "Afficher les contrôles",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                }
+
                 AnimatedVisibility(
                     visible = showOverlay,
                     enter = fadeIn(),
@@ -504,6 +542,9 @@ fun VenoliePlayerScreen(
                         sourceNote = state.reason,
                         resizeModeFit = true,
                         isWebViewMode = true,
+                        onDismiss = { showOverlay = false },
+                        onPrevChannel = { viewModel.zapPrevious() },
+                        onNextChannel = { viewModel.zapNext() },
                         onToggleResize = {},
                         onToggleMode = {
                             showOverlay = false
@@ -592,6 +633,9 @@ private fun VenolieInfoOverlay(
     sourceNote: String?,
     resizeModeFit: Boolean,
     isWebViewMode: Boolean,
+    onDismiss: () -> Unit,
+    onPrevChannel: () -> Unit,
+    onNextChannel: () -> Unit,
     onToggleResize: () -> Unit,
     onToggleMode: () -> Unit,
     onReload: () -> Unit,
@@ -600,6 +644,9 @@ private fun VenolieInfoOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures { onDismiss() }
+            }
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
@@ -676,9 +723,28 @@ private fun VenolieInfoOverlay(
                 .align(Alignment.BottomStart)
         ) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (totalChannels > 1) {
+                    OverlayPillButton(
+                        label = "Préc.",
+                        accent = Color.White.copy(alpha = 0.25f),
+                        onClick = onPrevChannel,
+                        icon = Icons.Rounded.KeyboardArrowUp,
+                        modifier = Modifier.testTag("venolie_prev_channel_button")
+                    )
+                    OverlayPillButton(
+                        label = "Suiv.",
+                        accent = Color.White.copy(alpha = 0.25f),
+                        onClick = onNextChannel,
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        modifier = Modifier.testTag("venolie_next_channel_button")
+                    )
+                }
                 if (!isWebViewMode) {
                     OverlayPillButton(
                         label = if (resizeModeFit) "Format : FIT" else "Format : ZOOM",
@@ -702,7 +768,7 @@ private fun VenolieInfoOverlay(
                 )
             }
             Text(
-                text = "Télécommande : OK = infos  •  Haut / Bas = chaîne suivante / précédente  •  Retour = quitter",
+                text = "Tactile ou télécommande : toucher = infos  •  Haut / Bas = changer de chaîne  •  Retour = quitter",
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.72f)
             )

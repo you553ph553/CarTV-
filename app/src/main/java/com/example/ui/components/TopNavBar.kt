@@ -156,6 +156,7 @@ fun TvSideNavScaffold(
         // Cinematic edge scrim behind expanded rail.
         if (scrimAlpha > 0.01f) {
             val scrimBase = palette.scrimOverlay.copy(alpha = 1f)
+            val scrimInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -168,6 +169,12 @@ fun TvSideNavScaffold(
                             1.0f to Color.Transparent
                         )
                     )
+                    .clickable(
+                        interactionSource = scrimInteraction,
+                        indication = null
+                    ) {
+                        railOpenedByFocus = false
+                    }
             )
         }
 

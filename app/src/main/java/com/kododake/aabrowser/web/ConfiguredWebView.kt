@@ -58,6 +58,9 @@ fun configureWebView(
             setTag(R.id.webview_drm_l3_script_handler_tag, handler)
         }
 
+        isFocusable = true
+        isFocusableInTouchMode = true
+        isClickable = true
         isHorizontalScrollBarEnabled = false
         isVerticalScrollBarEnabled = true
 

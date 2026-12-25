@@ -18,10 +18,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +32,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,11 +41,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -135,7 +138,10 @@ import com.example.player.VideoQualityHelper
 import com.example.player.VideoQualityOption
 import com.example.service.KeepAliveService
 import com.example.ui.components.AppIcons
-import com.example.ui.components.LeanbackChannelCard
+import com.example.ui.components.CarAutoChannelRow
+import com.example.ui.components.CarAutoFloatingCircleButton
+import com.example.ui.components.CarAutoFloatingPanel
+import com.example.ui.components.CarAutoListScrollbar
 import com.example.ui.components.PlayerQualityDialog
 import com.example.ui.theme.BroadcastBlue
 import com.example.ui.theme.CinemaSurface
@@ -1290,16 +1296,16 @@ private fun LeanbackPlayerChannelGridOverlay(
     onSelectChannel: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAppColors.current
     var pickerQuery by remember { mutableStateOf("") }
     var selectedGroup by remember { mutableStateOf<String?>(null) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var filteredChannels by remember { mutableStateOf<List<IndexedValue<ChannelEntity>>>(emptyList()) }
     var hasFocusedInitialTile by remember { mutableStateOf(false) }
-    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
     val firstTileFocus = remember { FocusRequester() }
     val firstChipFocus = remember { FocusRequester() }
     val topSearchFocus = remember { FocusRequester() }
-    val topBackFocus = remember { FocusRequester() }
 
     val availableGroups = remember(channels) {
         channels.asSequence()
@@ -1337,67 +1343,74 @@ private fun LeanbackPlayerChannelGridOverlay(
             hasFocusedInitialTile = true
             val activePos = filteredChannels.indexOfFirst { it.value.id == currentChannelId }
             if (activePos >= 0) {
-                gridState.scrollToItem(activePos)
+                listState.scrollToItem(activePos)
             }
             delay(50L)
             runCatching { firstTileFocus.requestFocus() }
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xEB07090D))
+            .background(Color(0x66000000))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 24.dp, vertical = 18.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("player_leanback_grid_overlay")
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        val isWide = maxWidth >= 640.dp
+        val panelModifier = if (isWide) {
+            Modifier
+                .fillMaxWidth(0.46f)
+                .widthIn(min = 320.dp, max = 440.dp)
+                .fillMaxHeight()
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .padding(end = 60.dp)
+                .fillMaxHeight()
+        }
+
+        // Left floating Android Auto card (Waze "Around you" pattern over live video)
+        CarAutoFloatingPanel(
+            title = "Chaînes (${filteredChannels.size})",
+            subtitle = when {
+                pickerQuery.isNotBlank() -> "Recherche : « $pickerQuery »"
+                selectedGroup == "__FAV__" -> "Favoris"
+                selectedGroup != null -> selectedGroup
+                else -> "En direct"
+            },
+            onBack = onDismiss,
+            onClose = onDismiss,
+            modifier = panelModifier
+                .align(Alignment.CenterStart)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusGroup()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .focusRequester(topBackFocus)
-                        .focusProperties { down = firstChipFocus }
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                        tint = Color.White
-                    )
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Grille des chaînes (${filteredChannels.size})",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Flèches : parcourir  •  OK : zapper  •  Jaune : favori  •  Rouge : enregistrer",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFB8C0CC),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
                 if (pickerQuery.isNotBlank()) {
                     Surface(
                         onClick = { pickerQuery = "" },
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF1E2433),
-                        border = BorderStroke(1.dp, Color(0xFF60A5FA)),
-                        modifier = Modifier.height(44.dp)
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.24f else 0.14f),
+                        border = BorderStroke(1.dp, palette.broadcastBlue),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1406,77 +1419,32 @@ private fun LeanbackPlayerChannelGridOverlay(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Effacer",
-                                tint = Color(0xFF60A5FA),
+                                tint = palette.broadcastBlue,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = pickerQuery,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = Color.White,
+                                color = palette.textPrimary,
                                 maxLines = 1
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
                 }
-
-                var isSearchFocused by remember { mutableStateOf(false) }
-                Surface(
-                    onClick = { showSearchDialog = true },
-                    shape = RoundedCornerShape(22.dp),
-                    color = if (isSearchFocused) Color(0xFF60A5FA) else Color(0xFF1E2433),
-                    border = BorderStroke(
-                        if (isSearchFocused) 2.dp else 1.dp,
-                        if (isSearchFocused) Color.White else Color(0xFF334155)
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .focusRequester(topSearchFocus)
-                        .focusProperties { down = firstChipFocus }
-                        .onFocusChanged { isSearchFocused = it.isFocused }
-                        .testTag("player_grid_search_trigger")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = null,
-                            tint = if (isSearchFocused) Color(0xFF07090D) else Color(0xFF60A5FA),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Rechercher",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isSearchFocused) Color(0xFF07090D) else Color.White,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
                 FilterChip(
                     selected = selectedGroup == null,
                     onClick = { selectedGroup = null },
-                    label = { Text("Toutes (${channels.size})") },
+                    label = { Text("Toutes") },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = CinemaSurfaceElevated,
-                        selectedLabelColor = BroadcastBlue
+                        selectedContainerColor = palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.28f else 0.16f),
+                        selectedLabelColor = palette.broadcastBlue
                     ),
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .focusRequester(firstChipFocus)
                         .focusProperties {
-                            up = topSearchFocus
+                            right = topSearchFocus
                             if (filteredChannels.isNotEmpty()) down = firstTileFocus
                         }
                 )
@@ -1485,13 +1453,14 @@ private fun LeanbackPlayerChannelGridOverlay(
                     onClick = { selectedGroup = "__FAV__" },
                     label = { Text("Favoris") },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = CinemaSurfaceElevated,
+                        selectedContainerColor = FavoriteGold.copy(alpha = 0.22f),
                         selectedLabelColor = FavoriteGold
                     ),
-                    modifier = Modifier.focusProperties {
-                        up = topSearchFocus
-                        if (filteredChannels.isNotEmpty()) down = firstTileFocus
-                    }
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .focusProperties {
+                            if (filteredChannels.isNotEmpty()) down = firstTileFocus
+                        }
                 )
                 availableGroups.forEach { grp ->
                     FilterChip(
@@ -1499,44 +1468,47 @@ private fun LeanbackPlayerChannelGridOverlay(
                         onClick = { selectedGroup = grp },
                         label = { Text(grp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = CinemaSurfaceElevated,
-                            selectedLabelColor = BroadcastBlue
+                            selectedContainerColor = palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.28f else 0.16f),
+                            selectedLabelColor = palette.broadcastBlue
                         ),
-                        modifier = Modifier.focusProperties {
-                            up = topSearchFocus
-                            if (filteredChannels.isNotEmpty()) down = firstTileFocus
-                        }
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .focusProperties {
+                                if (filteredChannels.isNotEmpty()) down = firstTileFocus
+                            }
                     )
                 }
             }
 
             if (filteredChannels.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
                         text = "Aucune chaîne trouvée.",
                         style = MaterialTheme.typography.titleMedium,
-                        color = TextSecondary
+                        color = palette.textSecondary
                     )
                 }
             } else {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val columnCount = if (maxWidth < 640.dp) {
-                        2
-                    } else {
-                        (maxWidth / 192.dp).toInt().coerceIn(2, 5)
-                    }
-                    val hasPlayingInList = remember(filteredChannels, currentChannelId) {
-                        filteredChannels.any { it.value.id == currentChannelId }
-                    }
+                val hasPlayingInList = remember(filteredChannels, currentChannelId) {
+                    filteredChannels.any { it.value.id == currentChannelId }
+                }
 
-                    LazyVerticalGrid(
-                        state = gridState,
-                        columns = GridCells.Fixed(columnCount),
-                        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(bottom = 16.dp),
                         modifier = Modifier
                             .fillMaxSize()
+                            .padding(end = 10.dp)
                             .focusGroup()
                     ) {
                         itemsIndexed(filteredChannels, key = { _, item -> item.value.id }) { pos, item ->
@@ -1544,27 +1516,70 @@ private fun LeanbackPlayerChannelGridOverlay(
                             val ch = item.value
                             val isPlaying = ch.id == currentChannelId
                             val isFav = favoriteChannelIds.contains(ch.id)
-                            val displayChannel = if (ch.isFavorite == isFav) ch else ch.copy(isFavorite = isFav)
                             val isAnchorTile = isPlaying || (pos == 0 && !hasPlayingInList)
-                            val isFirstRow = pos < columnCount
 
-                            LeanbackChannelCard(
-                                channelNumber = realIdx + 1,
-                                channel = displayChannel,
-                                showLogos = showLogos,
-                                isLiveActive = isPlaying,
+                            CarAutoChannelRow(
+                                number = realIdx + 1,
+                                name = ch.name,
+                                group = ch.groupTitle,
+                                isPlaying = isPlaying,
+                                showDivider = pos < filteredChannels.lastIndex,
                                 modifier = Modifier
                                     .then(if (isAnchorTile) Modifier.focusRequester(firstTileFocus) else Modifier)
                                     .focusProperties {
-                                        if (isFirstRow) up = firstChipFocus
+                                        if (pos == 0) up = firstChipFocus
+                                        right = topSearchFocus
                                     },
                                 onClick = { onSelectChannel(realIdx) },
-                                onLongClick = { onToggleFavorite(ch) },
-                                onQuickFavorite = { onToggleFavorite(ch) }
+                                trailingContent = {
+                                    IconButton(
+                                        onClick = { onToggleFavorite(ch) },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Star,
+                                            contentDescription = if (isFav) "Retirer des favoris" else "Ajouter aux favoris",
+                                            tint = if (isFav) FavoriteGold else palette.textSecondary.copy(alpha = 0.45f),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
                             )
                         }
                     }
+
+                    CarAutoListScrollbar(
+                        listState = listState,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 4.dp)
+                    )
                 }
+            }
+        }
+
+        // Floating circular quick action button on the far right (Android Auto standard)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 4.dp, bottom = 8.dp)
+        ) {
+            CarAutoFloatingCircleButton(
+                icon = Icons.Rounded.Search,
+                contentDescription = "Rechercher une chaîne",
+                testTag = "player_grid_search_trigger",
+                onClick = { showSearchDialog = true },
+                modifier = Modifier.focusRequester(topSearchFocus)
+            )
+            if (pickerQuery.isNotBlank()) {
+                CarAutoFloatingCircleButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = "Effacer la recherche",
+                    tint = palette.broadcastBlue,
+                    onClick = { pickerQuery = "" }
+                )
             }
         }
     }

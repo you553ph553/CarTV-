@@ -3,9 +3,6 @@ package com.example.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,17 +26,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,8 +42,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,8 +57,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -75,7 +66,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.AppSettings
@@ -85,13 +75,19 @@ import com.example.data.GitHubUpdateManager
 import com.example.data.ThemeMode
 import com.example.data.UpdateUiState
 import com.example.ui.components.AppIcons
+import com.example.ui.components.CarAutoCheckboxRow
+import com.example.ui.components.CarAutoFloatingCircleButton
+import com.example.ui.components.CarAutoFloatingPanel
+import com.example.ui.components.CarAutoHairlineDivider
+import com.example.ui.components.CarAutoListScrollbar
+import com.example.ui.components.CarAutoSectionHeader
+import com.example.ui.components.CarAutoValueRow
 import com.example.ui.components.TopTab
 import com.example.ui.components.TvSideNavScaffold
 import com.example.ui.theme.LocalAppColors
 
 private val OVERLAY_TIMEOUT_OPTIONS = listOf(2, 4, 6, 7, 10)
-private val SettingCardShape = RoundedCornerShape(24.dp)
-private val ThemePillShape = RoundedCornerShape(16.dp)
+private val ThemePillShape = RoundedCornerShape(14.dp)
 
 @Composable
 fun SettingsScreen(
@@ -159,133 +155,36 @@ fun SettingsScreen(
                 .background(bgBrush)
                 .padding(innerPadding)
         ) {
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 1240.dp)
+                    .widthIn(max = 1280.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                ) {
-                    val useTwoColumns = maxWidth >= 740.dp
-                    if (useTwoColumns) {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            // Left TV branding & quick status panel
-                            Column(
-                                modifier = Modifier
-                                    .width(292.dp)
-                                    .fillMaxHeight()
-                                    .padding(top = 12.dp, end = 26.dp),
-                                verticalArrangement = Arrangement.spacedBy(18.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(22.dp),
-                                    color = Color.White,
-                                    border = BorderStroke(1.5.dp, palette.outlineSubtle.copy(alpha = 0.45f)),
-                                    shadowElevation = 4.dp,
-                                    modifier = Modifier.size(72.dp)
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.ic_liveiptv_hd_foreground),
-                                        contentDescription = stringResource(R.string.iptv_app_name),
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(6.dp)
-                                    )
-                                }
+                val useSplitLayout = maxWidth >= 720.dp
+                val listState = rememberLazyListState()
 
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.nav_settings),
-                                        style = MaterialTheme.typography.headlineLarge,
-                                        color = palette.textPrimary
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.iptv_settings_subtitle),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = palette.textSecondary
-                                    )
-                                }
-
-                                // Status summary dashboard card
+                if (useSplitLayout) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        // Left calm info column matching Android Auto split view
+                        Column(
+                            modifier = Modifier
+                                .weight(0.85f)
+                                .fillMaxHeight()
+                                .padding(vertical = 8.dp, horizontal = 8.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Surface(
                                     shape = RoundedCornerShape(20.dp),
-                                    color = palette.surface,
-                                    border = BorderStroke(1.dp, palette.outlineSubtle.copy(alpha = 0.72f))
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        SidebarStatRow(
-                                            label = "Version",
-                                            value = "v${BuildConfig.VERSION_NAME}",
-                                            valueColor = palette.liveEmerald
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(1.dp)
-                                                .background(palette.outlineSubtle.copy(alpha = 0.5f))
-                                        )
-                                        SidebarStatRow(
-                                            label = "Thème",
-                                            value = settings.themeMode.label,
-                                            valueColor = palette.broadcastBlue
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(1.dp)
-                                                .background(palette.outlineSubtle.copy(alpha = 0.5f))
-                                        )
-                                        SidebarStatRow(
-                                            label = "Format vidéo",
-                                            value = settings.aspectMode.label,
-                                            valueColor = palette.textPrimary
-                                        )
-                                    }
-                                }
-                            }
-
-                            SettingsListColumn(
-                                settings = settings,
-                                updateState = updateState,
-                                isBusy = isBusy,
-                                onOpenAddUrlDialog = { showAddUrlDialog = true },
-                                onOpenFilePicker = { filePickerLauncher.launch(arrayOf("*/*")) },
-                                onThemeModeChange = onThemeModeChange,
-                                onResumeLastChange = onResumeLastChange,
-                                onBgAudioEnabledChange = onBgAudioEnabledChange,
-                                onShowLogosChange = onShowLogosChange,
-                                onBufferPresetChange = onBufferPresetChange,
-                                onRequestClearHistory = { showClearHistoryDialog = true },
-                                onAspectModeChange = onAspectModeChange,
-                                onKeepScreenOnChange = onKeepScreenOnChange,
-                                onAutoPlayNextChange = onAutoPlayNextChange,
-                                onOverlayTimeoutChange = onOverlayTimeoutChange,
-                                onOpenUserAgentDialog = { showUserAgentDialog = true },
-                                onClickCheckUpdates = onCheckUpdates,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
                                     color = Color.White,
                                     border = BorderStroke(1.dp, palette.outlineSubtle.copy(alpha = 0.45f)),
-                                    shadowElevation = 3.dp,
-                                    modifier = Modifier.size(54.dp)
+                                    shadowElevation = 4.dp,
+                                    modifier = Modifier.size(68.dp)
                                 ) {
                                     Image(
                                         painter = painterResource(id = R.drawable.ic_liveiptv_hd_foreground),
@@ -293,25 +192,138 @@ fun SettingsScreen(
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .padding(4.dp)
+                                            .padding(5.dp)
                                     )
                                 }
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = stringResource(R.string.nav_settings),
+                                        text = stringResource(R.string.iptv_app_name),
                                         style = MaterialTheme.typography.headlineMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = palette.textPrimary
                                     )
                                     Text(
                                         text = stringResource(R.string.iptv_settings_subtitle),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = palette.textSecondary
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = palette.textSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(16.dp))
-                            SettingsListColumn(
+
+                            // Compact bottom status pills (like Android Auto Maps pills)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.surface.copy(alpha = 0.92f),
+                                    border = BorderStroke(1.dp, palette.outlineSubtle.copy(alpha = 0.55f))
+                                ) {
+                                    Text(
+                                        text = "v${BuildConfig.VERSION_NAME}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.liveEmerald,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.surface.copy(alpha = 0.92f),
+                                    border = BorderStroke(1.dp, palette.outlineSubtle.copy(alpha = 0.55f))
+                                ) {
+                                    Text(
+                                        text = settings.aspectMode.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.textPrimary,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Right floating Android Auto Settings Card (Google Maps "Route options" style)
+                        CarAutoFloatingPanel(
+                            title = stringResource(R.string.nav_settings),
+                            onBack = onNavigateHome,
+                            backTestTag = "settings_back_button",
+                            modifier = Modifier
+                                .weight(1.35f)
+                                .fillMaxHeight()
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                SettingsListContent(
+                                    listState = listState,
+                                    settings = settings,
+                                    updateState = updateState,
+                                    isBusy = isBusy,
+                                    onOpenAddUrlDialog = { showAddUrlDialog = true },
+                                    onOpenFilePicker = { filePickerLauncher.launch(arrayOf("*/*")) },
+                                    onThemeModeChange = onThemeModeChange,
+                                    onResumeLastChange = onResumeLastChange,
+                                    onBgAudioEnabledChange = onBgAudioEnabledChange,
+                                    onShowLogosChange = onShowLogosChange,
+                                    onBufferPresetChange = onBufferPresetChange,
+                                    onRequestClearHistory = { showClearHistoryDialog = true },
+                                    onAspectModeChange = onAspectModeChange,
+                                    onKeepScreenOnChange = onKeepScreenOnChange,
+                                    onAutoPlayNextChange = onAutoPlayNextChange,
+                                    onOverlayTimeoutChange = onOverlayTimeoutChange,
+                                    onOpenUserAgentDialog = { showUserAgentDialog = true },
+                                    onClickCheckUpdates = onCheckUpdates,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(end = 10.dp)
+                                )
+                                CarAutoListScrollbar(
+                                    listState = listState,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .padding(end = 4.dp)
+                                )
+                            }
+                        }
+
+                        // Far-right floating circular Android Auto quick buttons (matches reference image)
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(top = 6.dp)
+                        ) {
+                            CarAutoFloatingCircleButton(
+                                icon = Icons.Rounded.Contrast,
+                                contentDescription = "Changer de thème",
+                                onClick = {
+                                    val modes = ThemeMode.entries
+                                    val next = modes[(modes.indexOf(settings.themeMode) + 1) % modes.size]
+                                    onThemeModeChange(next)
+                                },
+                                testTag = "settings_quick_theme_button"
+                            )
+                            CarAutoFloatingCircleButton(
+                                icon = AppIcons.SystemUpdate,
+                                contentDescription = "Vérifier les mises à jour",
+                                tint = palette.broadcastBlue,
+                                onClick = onCheckUpdates,
+                                testTag = "settings_quick_update_button"
+                            )
+                        }
+                    }
+                } else {
+                    // Compact screens: single full-width floating Android Auto Settings card
+                    CarAutoFloatingPanel(
+                        title = stringResource(R.string.nav_settings),
+                        subtitle = "${stringResource(R.string.iptv_app_name)} • v${BuildConfig.VERSION_NAME}",
+                        onBack = onNavigateHome,
+                        backTestTag = "settings_back_button",
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            SettingsListContent(
+                                listState = listState,
                                 settings = settings,
                                 updateState = updateState,
                                 isBusy = isBusy,
@@ -329,7 +341,15 @@ fun SettingsScreen(
                                 onOverlayTimeoutChange = onOverlayTimeoutChange,
                                 onOpenUserAgentDialog = { showUserAgentDialog = true },
                                 onClickCheckUpdates = onCheckUpdates,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(end = 10.dp)
+                            )
+                            CarAutoListScrollbar(
+                                listState = listState,
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(end = 4.dp)
                             )
                         }
                     }
@@ -352,7 +372,7 @@ fun SettingsScreen(
         var uaText by remember(settings.customUserAgent) { mutableStateOf(settings.customUserAgent) }
         AlertDialog(
             onDismissRequest = { showUserAgentDialog = false },
-            title = { Text("User-Agent HTTP") },
+            title = { Text("User-Agent réseau") },
             text = {
                 OutlinedTextField(
                     value = uaText,
@@ -409,34 +429,8 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SidebarStatRow(
-    label: String,
-    value: String,
-    valueColor: Color
-) {
-    val palette = LocalAppColors.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.textSecondary
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = valueColor,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun SettingsListColumn(
+private fun SettingsListContent(
+    listState: androidx.compose.foundation.lazy.LazyListState,
     settings: AppSettings,
     updateState: UpdateUiState,
     isBusy: Boolean,
@@ -473,101 +467,22 @@ private fun SettingsListColumn(
     }
     val updateDescription = when (updateState) {
         is UpdateUiState.Error -> "${updateState.title} — ${updateState.message}"
-        else -> "Dépôt officiel fixe • ${GitHubUpdateManager.DEFAULT_GITHUB_REPO}"
+        else -> "Dépôt • ${GitHubUpdateManager.DEFAULT_GITHUB_REPO}"
     }
 
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 36.dp),
+        state = listState,
+        contentPadding = PaddingValues(bottom = 18.dp),
         modifier = modifier
     ) {
-        item(key = "header_playlists") {
-            SettingsSectionHeader(title = "Playlists (M3U)", topPadding = 0)
-        }
-
-        if (isBusy) {
-            item(key = "playlists_busy") {
-                LinearProgressIndicator(
-                    color = palette.broadcastBlue,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(4.dp))
-                )
-            }
-        }
-
-        item(key = "add_m3u_url") {
-            SettingValueRow(
-                title = stringResource(R.string.add_m3u_url),
-                description = "Importez une playlist IPTV depuis un lien HTTP ou HTTPS.",
-                valueText = "Ajouter",
-                valueColor = palette.broadcastBlue,
-                leadingIcon = AppIcons.AddLink,
-                enabled = !isBusy,
-                testTag = "add_url_button",
-                onClick = onOpenAddUrlDialog
-            )
-        }
-
-        item(key = "add_m3u_file") {
-            SettingValueRow(
-                title = stringResource(R.string.add_m3u_file),
-                description = "Sélectionnez un fichier .m3u ou .m3u8 sur l'appareil.",
-                valueText = "Importer",
-                valueColor = palette.liveEmerald,
-                leadingIcon = AppIcons.FolderOpen,
-                enabled = !isBusy,
-                testTag = "add_file_button",
-                onClick = onOpenFilePicker
-            )
-        }
-
-        item(key = "header_updates") {
-            SettingsSectionHeader(title = "Version & Mises à jour")
-        }
-
-        item(key = "github_update_check") {
-            VersionUpdateSpotlightCard(
-                versionName = BuildConfig.VERSION_NAME,
-                description = updateDescription,
-                actionLabel = updateValueText,
-                accentColor = updateValueColor,
-                testTag = "setting_check_updates",
-                onClick = onClickCheckUpdates
-            )
-        }
-
-        item(key = "header_appearance") {
-            SettingsSectionHeader(title = "Apparence")
-        }
-
-        item(key = "theme_mode") {
-            ThemeModeSelectorCard(
-                selectedMode = settings.themeMode,
-                onSelectMode = onThemeModeChange
-            )
-        }
-
-        item(key = "show_logos") {
-            SettingSwitchRow(
-                title = "Afficher les logos des chaînes",
-                description = "Désactivez pour accélérer les très grandes listes.",
-                leadingIcon = AppIcons.Tv,
-                checked = settings.showLogos,
-                testTag = "setting_show_logos",
-                onToggle = { onShowLogosChange(!settings.showLogos) }
-            )
-        }
-
+        // Core Android Auto checkbox options right at the top (Google Maps "Route options" style)
         item(key = "header_playback") {
-            SettingsSectionHeader(title = "Lecture & Lecteur")
+            CarAutoSectionHeader(title = "Lecture")
         }
 
         item(key = "resume_last") {
-            SettingSwitchRow(
+            CarAutoCheckboxRow(
                 title = "Reprendre la dernière chaîne",
-                description = "Ouvre directement la dernière chaîne regardée au lancement.",
-                leadingIcon = Icons.Rounded.PlayArrow,
                 checked = settings.resumeLast,
                 testTag = "setting_resume_last",
                 onToggle = { onResumeLastChange(!settings.resumeLast) }
@@ -575,37 +490,47 @@ private fun SettingsListColumn(
         }
 
         item(key = "bg_audio") {
-            SettingSwitchRow(
+            CarAutoCheckboxRow(
                 title = "Audio en arrière-plan",
-                description = "Le son continue lorsque vous quittez l'écran du lecteur.",
-                leadingIcon = AppIcons.LiveTv,
                 checked = settings.bgAudioEnabled,
                 testTag = "setting_bg_audio",
                 onToggle = { onBgAudioEnabledChange(!settings.bgAudioEnabled) }
             )
         }
 
-        item(key = "buffer") {
-            SettingValueRow(
-                title = "Mémoire tampon (buffer)",
-                description = "Plus élevée = lecture plus stable, démarrage plus lent.",
-                valueText = settings.bufferPreset.label,
-                leadingIcon = AppIcons.PlaylistPlay,
-                testTag = "setting_buffer",
-                onClick = {
-                    val presets = BufferPreset.entries
-                    val next = presets[(presets.indexOf(settings.bufferPreset) + 1) % presets.size]
-                    onBufferPresetChange(next)
-                }
+        item(key = "show_logos") {
+            CarAutoCheckboxRow(
+                title = "Afficher les logos des chaînes",
+                checked = settings.showLogos,
+                testTag = "setting_show_logos",
+                onToggle = { onShowLogosChange(!settings.showLogos) }
+            )
+        }
+
+        item(key = "keep_screen_on") {
+            CarAutoCheckboxRow(
+                title = "Garder l'écran allumé",
+                checked = settings.keepScreenOn,
+                testTag = "setting_keep_screen_on",
+                onToggle = { onKeepScreenOnChange(!settings.keepScreenOn) }
+            )
+        }
+
+        item(key = "auto_next") {
+            CarAutoCheckboxRow(
+                title = "Chaîne suivante si erreur",
+                checked = settings.autoPlayNextOnError,
+                testTag = "setting_auto_next",
+                onToggle = { onAutoPlayNextChange(!settings.autoPlayNextOnError) }
             )
         }
 
         item(key = "aspect_mode") {
-            SettingValueRow(
+            CarAutoValueRow(
                 title = "Format vidéo",
-                description = "Ajuster, remplir ou étirer l'image du lecteur.",
                 valueText = settings.aspectMode.label,
                 leadingIcon = AppIcons.GridView,
+                showChevron = true,
                 testTag = "setting_aspect_mode",
                 onClick = {
                     val modes = AspectMode.entries
@@ -615,34 +540,27 @@ private fun SettingsListColumn(
             )
         }
 
-        item(key = "keep_screen_on") {
-            SettingSwitchRow(
-                title = "Garder l'écran allumé",
-                description = "Empêcher la mise en veille pendant la lecture TV.",
-                leadingIcon = AppIcons.Tv,
-                checked = settings.keepScreenOn,
-                testTag = "setting_keep_screen_on",
-                onToggle = { onKeepScreenOnChange(!settings.keepScreenOn) }
-            )
-        }
-
-        item(key = "auto_next") {
-            SettingSwitchRow(
-                title = "Zapping automatique sur erreur",
-                description = "Passe à la chaîne suivante si un flux ne répond pas.",
-                leadingIcon = AppIcons.LiveTv,
-                checked = settings.autoPlayNextOnError,
-                testTag = "setting_auto_next",
-                onToggle = { onAutoPlayNextChange(!settings.autoPlayNextOnError) }
+        item(key = "buffer") {
+            CarAutoValueRow(
+                title = "Mémoire tampon",
+                valueText = settings.bufferPreset.label,
+                leadingIcon = AppIcons.PlaylistPlay,
+                showChevron = true,
+                testTag = "setting_buffer",
+                onClick = {
+                    val presets = BufferPreset.entries
+                    val next = presets[(presets.indexOf(settings.bufferPreset) + 1) % presets.size]
+                    onBufferPresetChange(next)
+                }
             )
         }
 
         item(key = "overlay_timeout") {
-            SettingValueRow(
-                title = "Durée de l'overlay lecteur",
-                description = "Délai avant le masquage automatique des contrôles.",
+            CarAutoValueRow(
+                title = "Masquage des contrôles",
                 valueText = "${settings.overlayTimeoutSeconds} s",
                 leadingIcon = AppIcons.ViewList,
+                showChevron = true,
                 testTag = "setting_overlay_timeout",
                 onClick = {
                     val idx = OVERLAY_TIMEOUT_OPTIONS.indexOf(settings.overlayTimeoutSeconds)
@@ -652,28 +570,154 @@ private fun SettingsListColumn(
             )
         }
 
-        item(key = "header_system") {
-            SettingsSectionHeader(title = "Système")
+        // Theme selector
+        item(key = "header_appearance") {
+            CarAutoSectionHeader(title = "Apparence")
+        }
+
+        item(key = "theme_mode") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ThemeMode.entries.forEach { mode ->
+                        var isFocused by remember { mutableStateOf(false) }
+                        val isSelected = mode == settings.themeMode
+                        val bgColor = when {
+                            isFocused -> palette.focusBorder
+                            isSelected -> palette.broadcastBlue
+                            palette.isDark -> Color.White.copy(alpha = 0.08f)
+                            else -> Color.Black.copy(alpha = 0.06f)
+                        }
+                        val labelColor = when {
+                            isFocused -> palette.onFocusPill
+                            isSelected -> Color.White
+                            else -> palette.textPrimary
+                        }
+                        val tag = when (mode) {
+                            ThemeMode.DARK -> "theme_mode_dark"
+                            ThemeMode.LIGHT -> "theme_mode_light"
+                            ThemeMode.SYSTEM -> "theme_mode_system"
+                        }
+
+                        Surface(
+                            shape = ThemePillShape,
+                            color = bgColor,
+                            border = if (isFocused) BorderStroke(2.dp, palette.focusBorder) else null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .onFocusChanged { isFocused = it.isFocused }
+                                .clip(ThemePillShape)
+                                .clickable { onSelectModeSafe(onThemeModeChange, mode) }
+                                .testTag(tag)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium,
+                                    color = labelColor,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            CarAutoHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
+        }
+
+        // Playlists section
+        item(key = "header_playlists") {
+            CarAutoSectionHeader(title = "Listes de chaînes")
+        }
+
+        if (isBusy) {
+            item(key = "playlists_busy") {
+                LinearProgressIndicator(
+                    color = palette.broadcastBlue,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                )
+            }
+        }
+
+        item(key = "add_m3u_url") {
+            CarAutoValueRow(
+                title = stringResource(R.string.add_m3u_url),
+                description = "Ajouter depuis un lien internet",
+                valueText = "Ajouter",
+                valueColor = palette.broadcastBlue,
+                leadingIcon = AppIcons.AddLink,
+                enabled = !isBusy,
+                showChevron = true,
+                testTag = "add_url_button",
+                onClick = onOpenAddUrlDialog
+            )
+        }
+
+        item(key = "add_m3u_file") {
+            CarAutoValueRow(
+                title = stringResource(R.string.add_m3u_file),
+                description = "Sélectionner un fichier local",
+                valueText = "Importer",
+                valueColor = palette.liveEmerald,
+                leadingIcon = AppIcons.FolderOpen,
+                enabled = !isBusy,
+                showChevron = true,
+                testTag = "add_file_button",
+                onClick = onOpenFilePicker
+            )
+        }
+
+        // Updates & System
+        item(key = "header_updates") {
+            CarAutoSectionHeader(title = "Version & Système")
+        }
+
+        item(key = "github_update_check") {
+            CarAutoValueRow(
+                title = "CarTV+ v${BuildConfig.VERSION_NAME}",
+                description = updateDescription,
+                valueText = updateValueText,
+                valueColor = updateValueColor,
+                leadingIcon = AppIcons.SystemUpdate,
+                showChevron = true,
+                testTag = "setting_check_updates",
+                onClick = onClickCheckUpdates
+            )
         }
 
         item(key = "user_agent") {
-            SettingValueRow(
+            CarAutoValueRow(
                 title = "User-Agent réseau",
-                description = "En-tête HTTP par défaut pour les flux et listes M3U.",
                 valueText = settings.customUserAgent,
                 leadingIcon = AppIcons.Public,
+                showChevron = true,
                 testTag = "setting_user_agent",
                 onClick = onOpenUserAgentDialog
             )
         }
 
         item(key = "clear_history") {
-            SettingValueRow(
-                title = "Effacer l'historique « Récemment regardées »",
-                description = "Supprime aussi la reprise automatique de la dernière chaîne.",
+            CarAutoValueRow(
+                title = "Effacer l'historique",
                 valueText = "Effacer",
                 valueColor = palette.recordingRed,
                 leadingIcon = AppIcons.DeleteOutline,
+                showDivider = false,
                 testTag = "setting_clear_history",
                 onClick = onRequestClearHistory
             )
@@ -681,423 +725,8 @@ private fun SettingsListColumn(
     }
 }
 
-@Composable
-private fun SettingsSectionHeader(
-    title: String,
-    topPadding: Int = 14
-) {
-    val palette = LocalAppColors.current
-    Text(
-        text = title.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.sp,
-        color = palette.broadcastBlue,
-        modifier = Modifier.padding(start = 6.dp, top = topPadding.dp, bottom = 2.dp)
-    )
-}
-
-@Composable
-private fun VersionUpdateSpotlightCard(
-    versionName: String,
-    description: String,
-    actionLabel: String,
-    accentColor: Color,
-    testTag: String,
-    onClick: () -> Unit
-) {
-    val palette = LocalAppColors.current
-    var isFocused by remember { mutableStateOf(false) }
-
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.015f else 1f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
-        label = "update_card_scale"
-    )
-    val bgBrush = remember(isFocused, palette.surface, palette.surfaceElevated, palette.broadcastBlueDeep, palette.isDark) {
-        if (isFocused) {
-            Brush.horizontalGradient(listOf(palette.broadcastBlueDeep, palette.surfaceElevated))
-        } else {
-            Brush.horizontalGradient(
-                listOf(
-                    palette.surface,
-                    if (palette.isDark) palette.surfaceVariant else palette.surfaceElevated.copy(alpha = 0.5f)
-                )
-            )
-        }
-    }
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = Color.Transparent,
-        border = BorderStroke(
-            if (isFocused) 2.dp else 1.dp,
-            if (isFocused) palette.focusBorder else accentColor.copy(alpha = 0.36f)
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .onFocusChanged { isFocused = it.isFocused }
-            .clip(RoundedCornerShape(20.dp))
-            .background(bgBrush)
-            .clickable(onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = accentColor.copy(alpha = if (palette.isDark) 0.18f else 0.14f),
-                modifier = Modifier.size(48.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = AppIcons.SystemUpdate,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "CarTV+ v$versionName",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(accentColor, CircleShape)
-                    )
-                }
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = accentColor.copy(alpha = if (palette.isDark) 0.22f else 0.15f)
-            ) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = accentColor,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeModeSelectorCard(
-    selectedMode: ThemeMode,
-    onSelectMode: (ThemeMode) -> Unit
-) {
-    val palette = LocalAppColors.current
-    Surface(
-        shape = SettingCardShape,
-        color = palette.surface,
-        border = BorderStroke(1.dp, palette.outlineSubtle.copy(alpha = 0.72f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Thème de l'interface",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary
-                )
-                Text(
-                    text = selectedMode.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ThemeMode.entries.forEach { mode ->
-                    var isFocused by remember { mutableStateOf(false) }
-                    val isSelected = mode == selectedMode
-                    val scale by animateFloatAsState(
-                        targetValue = if (isFocused) 1.04f else 1f,
-                        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
-                        label = "theme_pill_scale"
-                    )
-                    val bgColor = when {
-                        isFocused -> palette.focusBorder
-                        isSelected -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.22f else 0.14f)
-                        else -> palette.surfaceVariant
-                    }
-                    val border = when {
-                        isFocused -> BorderStroke(2.dp, palette.focusBorder)
-                        isSelected -> BorderStroke(1.5.dp, palette.broadcastBlue)
-                        else -> BorderStroke(1.dp, palette.outlineSubtle.copy(alpha = 0.65f))
-                    }
-                    val labelColor = when {
-                        isFocused -> palette.onFocusPill
-                        isSelected -> palette.broadcastBlue
-                        else -> palette.textPrimary
-                    }
-                    val tag = when (mode) {
-                        ThemeMode.DARK -> "theme_mode_dark"
-                        ThemeMode.LIGHT -> "theme_mode_light"
-                        ThemeMode.SYSTEM -> "theme_mode_system"
-                    }
-
-                    Surface(
-                        shape = ThemePillShape,
-                        color = bgColor,
-                        border = border,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                            }
-                            .onFocusChanged { isFocused = it.isFocused }
-                            .clip(ThemePillShape)
-                            .clickable { onSelectMode(mode) }
-                            .testTag(tag)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
-                        ) {
-                            Text(
-                                text = mode.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium,
-                                color = labelColor,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingValueRow(
-    title: String,
-    description: String,
-    valueText: String,
-    valueColor: Color = LocalAppColors.current.broadcastBlue,
-    leadingIcon: ImageVector? = null,
-    enabled: Boolean = true,
-    testTag: String,
-    onClick: () -> Unit
-) {
-    val palette = LocalAppColors.current
-    var isFocused by remember { mutableStateOf(false) }
-
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.012f else 1f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
-        label = "setting_row_scale"
-    )
-
-    Surface(
-        shape = SettingCardShape,
-        color = if (isFocused) palette.surfaceVariant else palette.surface,
-        border = BorderStroke(
-            if (isFocused) 2.dp else 1.dp,
-            if (isFocused) palette.focusBorder else palette.outlineSubtle.copy(alpha = if (palette.isDark) 0.55f else 0.78f)
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .onFocusChanged { isFocused = it.isFocused }
-            .clip(SettingCardShape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 66.dp)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (leadingIcon != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = valueColor.copy(alpha = if (palette.isDark) 0.16f else 0.12f),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = leadingIcon,
-                            contentDescription = null,
-                            tint = if (enabled) valueColor else palette.textSecondary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary
-                )
-                if (description.isNotBlank()) {
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            if (valueText.isNotBlank()) {
-                Spacer(modifier = Modifier.width(12.dp))
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = valueColor.copy(alpha = if (palette.isDark) 0.16f else 0.12f)
-                ) {
-                    Text(
-                        text = valueText,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = valueColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .widthIn(max = 180.dp)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingSwitchRow(
-    title: String,
-    description: String,
-    checked: Boolean,
-    testTag: String,
-    leadingIcon: ImageVector? = null,
-    onToggle: () -> Unit
-) {
-    val palette = LocalAppColors.current
-    var isFocused by remember { mutableStateOf(false) }
-
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.012f else 1f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
-        label = "setting_switch_scale"
-    )
-    val tint = if (checked) palette.broadcastBlue else palette.textSecondary
-
-    Surface(
-        shape = SettingCardShape,
-        color = if (isFocused) palette.surfaceVariant else palette.surface,
-        border = BorderStroke(
-            if (isFocused) 2.dp else 1.dp,
-            if (isFocused) palette.focusBorder else palette.outlineSubtle.copy(alpha = if (palette.isDark) 0.55f else 0.78f)
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .onFocusChanged { isFocused = it.isFocused }
-            .clip(SettingCardShape)
-            .clickable(onClick = onToggle)
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 66.dp)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (leadingIcon != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = tint.copy(alpha = if (palette.isDark) 0.16f else 0.12f),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = leadingIcon,
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = palette.broadcastBlue,
-                    checkedThumbColor = palette.onPrimaryAction
-                )
-            )
-        }
-    }
+private fun onSelectModeSafe(onThemeModeChange: (ThemeMode) -> Unit, mode: ThemeMode) {
+    onThemeModeChange(mode)
 }
 
 @Composable
@@ -1110,14 +739,14 @@ private fun SettingsAddUrlDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ajouter une adresse M3U") },
+        title = { Text("Ajouter une liste de chaînes") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text("URL M3U / M3U8") },
-                    placeholder = { Text("https://exemple.com/playlist.m3u") },
+                    label = { Text("Adresse de la liste") },
+                    placeholder = { Text("https://exemple.com/liste.m3u") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,

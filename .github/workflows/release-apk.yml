@@ -82,7 +82,7 @@ jobs:
             TAG="v${VERSION_NAME}"
           fi
           TAG="${TAG// /-}"
-          APK_OUT="AABrowser-LiveIPTV-${TAG}.apk"
+          APK_OUT="CarTV-${TAG}.apk"
           cp "$APK_SRC" "$APK_OUT"
           SHA256=$(sha256sum "$APK_OUT" | awk '{print $1}')
           echo "apk_path=$APK_OUT" >> "$GITHUB_OUTPUT"
@@ -95,7 +95,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AABrowser-LiveIPTV-apk
+          name: CarTV-apk
           path: ${{ steps.meta.outputs.apk_path }}
 
       - name: Publish GitHub Release
@@ -103,12 +103,12 @@ jobs:
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: AABrowser + LiveIPTV ${{ steps.meta.outputs.tag }}
+          name: CarTV+ ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
           make_latest: "true"
           files: ${{ steps.meta.outputs.apk_path }}
           body: |
-            Mise à jour automatique **AABrowser + LiveIPTV** (${{ steps.meta.outputs.tag }}).
+            Mise à jour automatique **CarTV+** (${{ steps.meta.outputs.tag }}).
 
             - version_code: ${{ steps.meta.outputs.version_code }}
             - sha256: ${{ steps.meta.outputs.sha256 }}

@@ -38,7 +38,7 @@ class LiveIptvApplication : Application(), ImageLoaderFactory {
                 val builder = req.newBuilder()
                 if (req.header("User-Agent") == null) {
                     val ua = if (host.contains("wikimedia.org") || host.contains("wikipedia.org")) {
-                        "LiveIPTV/${BuildConfig.VERSION_NAME} (https://github.com/you553ph553/LiveIPTV; Android)"
+                        "CarTV+/${BuildConfig.VERSION_NAME} (https://github.com/you553ph553/CarTV-; Android)"
                     } else {
                         "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
                     }

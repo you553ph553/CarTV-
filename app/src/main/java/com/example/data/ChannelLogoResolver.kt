@@ -130,7 +130,7 @@ object ChannelLogoResolver {
     private const val BROWSER_USER_AGENT =
         "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
     private val WIKIMEDIA_USER_AGENT =
-        "LiveIPTV/${BuildConfig.VERSION_NAME} (https://github.com/you553ph553/LiveIPTV; Android)"
+        "CarTV+/${BuildConfig.VERSION_NAME} (https://github.com/you553ph553/CarTV-; Android)"
 
     private val DIRECT_IMAGE_REGEX = Regex(
         """https?://[^"'\\\s<>()]+?\.(?:png|webp|jpg|jpeg|svg)(?:\?[^"'\\\s<>()]*)?""",

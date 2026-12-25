@@ -203,7 +203,7 @@ object GitHubUpdateManager {
             runCatching {
                 val repoSlug = normalizeRepoSlug(repoInput)
                 require(repoSlug.isNotEmpty()) {
-                    "Configurez d'abord votre dépôt GitHub (ex: you553ph553/LiveIPTV)."
+                    "Configurez d'abord votre dépôt GitHub (ex: you553ph553/CarTV-)."
                 }
 
                 var lastApiStatus = 0
@@ -341,7 +341,8 @@ object GitHubUpdateManager {
             }
         }
         return apkAssets.firstOrNull {
-            it.apkName.contains("LiveIPTV", ignoreCase = true) ||
+            it.apkName.contains("CarTV", ignoreCase = true) ||
+                it.apkName.contains("LiveIPTV", ignoreCase = true) ||
                 it.apkName.contains("universal", ignoreCase = true)
         } ?: apkAssets.firstOrNull()
     }
@@ -435,6 +436,8 @@ object GitHubUpdateManager {
         val encodedTag = runCatching { java.net.URLEncoder.encode(tag, "UTF-8") }.getOrDefault(tag)
         val cleanVersion = tag.trim().removePrefix("v").removePrefix("V")
         val candidateNames = listOf(
+            "CarTV-$tag.apk",
+            "CarTV-$cleanVersion.apk",
             "LiveIPTV-$tag.apk",
             "LiveIPTV-$cleanVersion.apk",
             "app-debug.apk",
@@ -578,7 +581,7 @@ object GitHubUpdateManager {
     private fun fetchText(
         url: String,
         accept: String,
-        userAgent: String = "LiveIPTV/${BuildConfig.VERSION_NAME}",
+        userAgent: String = "CarTV+/${BuildConfig.VERSION_NAME}",
         extraHeaders: Map<String, String> = emptyMap()
     ): String? {
         val result = fetchTextWithStatus(url, accept, userAgent, extraHeaders) ?: return null
@@ -588,7 +591,7 @@ object GitHubUpdateManager {
     private fun fetchTextWithStatus(
         url: String,
         accept: String,
-        userAgent: String = "LiveIPTV/${BuildConfig.VERSION_NAME}",
+        userAgent: String = "CarTV+/${BuildConfig.VERSION_NAME}",
         extraHeaders: Map<String, String> = emptyMap()
     ): Pair<Int, String?>? {
         val builder = Request.Builder()
@@ -695,7 +698,7 @@ object GitHubUpdateManager {
             val safeName = release.apkName
                 .replace(Regex("[^a-zA-Z0-9._-]"), "_")
                 .trimStart('.')
-                .ifBlank { "LiveIPTV-update.apk" }
+                .ifBlank { "CarTV-update.apk" }
             val targetFile = File(updatesDir, safeName)
             val baseCanonical = updatesDir.canonicalPath + File.separator
             if (!targetFile.canonicalPath.startsWith(baseCanonical)) {

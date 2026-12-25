@@ -19,7 +19,7 @@ android {
     targetSdk = 37
     versionCode = 13
     versionName = "3.5.2"
-    buildConfigField("String", "GITHUB_REPO", "\"you553ph553/AABrowser-LiveIPTV\"")
+    buildConfigField("String", "GITHUB_REPO", "\"you553ph553/CarTV-\"")
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

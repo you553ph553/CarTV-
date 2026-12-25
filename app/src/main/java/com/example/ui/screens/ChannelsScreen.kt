@@ -118,7 +118,6 @@ fun ChannelsScreen(
     onNavigateHome: () -> Unit = onBack,
     onNavigateChannels: () -> Unit = {},
     onNavigateFavorites: () -> Unit = {},
-    onNavigateRecordings: () -> Unit = {},
     onNavigateSettings: () -> Unit = {},
     onSearchChange: (String) -> Unit,
     onSelectGroup: (String?) -> Unit,
@@ -126,7 +125,6 @@ fun ChannelsScreen(
     onRefresh: () -> Unit,
     onOpenChannel: (ChannelEntity) -> Unit,
     onToggleFavorite: (ChannelEntity) -> Unit,
-    onStartRecording: (ChannelEntity) -> Unit,
     updateBadgeTag: String? = null,
     onClickUpdateBadge: () -> Unit = onNavigateSettings
 ) {
@@ -375,8 +373,7 @@ fun ChannelsScreen(
                                     },
                                     onOpenChannel = onOpenChannel,
                                     onLongClickChannel = { channelOptionsTarget = it },
-                                    onQuickFavorite = onToggleFavorite,
-                                    onQuickRecord = onStartRecording
+                                    onQuickFavorite = onToggleFavorite
                                 )
                             }
                         } else if (useTwoPane) {
@@ -447,8 +444,7 @@ fun ChannelsScreen(
                                         },
                                         onOpenChannel = onOpenChannel,
                                         onLongClickChannel = { channelOptionsTarget = it },
-                                        onQuickFavorite = onToggleFavorite,
-                                        onQuickRecord = onStartRecording
+                                        onQuickFavorite = onToggleFavorite
                                     )
                                 }
                             }
@@ -501,8 +497,7 @@ fun ChannelsScreen(
                                     },
                                     onOpenChannel = onOpenChannel,
                                     onLongClickChannel = { channelOptionsTarget = it },
-                                    onQuickFavorite = onToggleFavorite,
-                                    onQuickRecord = onStartRecording
+                                    onQuickFavorite = onToggleFavorite
                                 )
                             }
                         }
@@ -516,7 +511,6 @@ fun ChannelsScreen(
                 onNavigateHome = onNavigateHome,
                 onNavigateChannels = onNavigateChannels,
                 onNavigateFavorites = onNavigateFavorites,
-                onNavigateRecordings = onNavigateRecordings,
                 onNavigateSettings = onNavigateSettings,
                 updateBadgeTag = updateBadgeTag,
                 onClickUpdateBadge = onClickUpdateBadge,
@@ -657,32 +651,6 @@ fun ChannelsScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 text = if (target.isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
-                                color = TextPrimary
-                            )
-                        }
-                    }
-
-                    Surface(
-                        onClick = {
-                            channelOptionsTarget = null
-                            onStartRecording(target)
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = CinemaSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(14.dp)
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.FiberManualRecord,
-                                contentDescription = null,
-                                tint = RecordingRed
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = "Enregistrer",
                                 color = TextPrimary
                             )
                         }
@@ -983,8 +951,7 @@ private fun ChannelsBody(
     onChannelFocused: (Int, ChannelEntity) -> Unit,
     onOpenChannel: (ChannelEntity) -> Unit,
     onLongClickChannel: (ChannelEntity) -> Unit,
-    onQuickFavorite: (ChannelEntity) -> Unit,
-    onQuickRecord: (ChannelEntity) -> Unit
+    onQuickFavorite: (ChannelEntity) -> Unit
 ) {
     if (channels.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1056,8 +1023,7 @@ private fun ChannelsBody(
                         onFocused = { onChannelFocused(index + 1, channel) },
                         onClick = { onOpenChannel(channel) },
                         onLongClick = { onLongClickChannel(channel) },
-                        onQuickFavorite = { onQuickFavorite(channel) },
-                        onQuickRecord = { onQuickRecord(channel) }
+                        onQuickFavorite = { onQuickFavorite(channel) }
                     )
                 }
             }

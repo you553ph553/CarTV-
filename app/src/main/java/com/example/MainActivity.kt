@@ -64,16 +64,12 @@ import com.example.ui.navigation.ChannelsRoute
 import com.example.ui.navigation.FavoritesRoute
 import com.example.ui.navigation.PlayerRoute
 import com.example.ui.navigation.PlaylistsRoute
-import com.example.ui.navigation.RecordingPlayerRoute
-import com.example.ui.navigation.RecordingsRoute
 import com.example.ui.navigation.SettingsRoute
 import com.example.ui.navigation.SnrtRoute
 import com.example.ui.navigation.VenolieRoute
 import com.example.ui.screens.ChannelsScreen
 import com.example.ui.screens.PlayerScreen
 import com.example.ui.screens.PlaylistsScreen
-import com.example.ui.screens.RecordingPlayerScreen
-import com.example.ui.screens.RecordingsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SnrtScreen
 import com.example.ui.screens.VenoliePlayerScreen
@@ -327,7 +323,6 @@ private fun LiveIptvNavHost(
                     viewModel.resetChannelFilters()
                     navigateTopTab(FavoritesRoute)
                 },
-                onNavigateRecordings = { navigateTopTab(RecordingsRoute) },
                 onNavigateSettings = { navigateTopTab(SettingsRoute) },
                 onOpenPlaylist = { playlist ->
                     viewModel.resetChannelFilters()
@@ -476,7 +471,6 @@ private fun LiveIptvNavHost(
                 showTopNav = true,
                 onNavigateHome = { navigateTopTab(PlaylistsRoute) },
                 onNavigateChannels = { navigateToChannelsGrid() },
-                onNavigateRecordings = { navigateTopTab(RecordingsRoute) },
                 onNavigateSettings = { navigateTopTab(SettingsRoute) },
                 onSearchChange = viewModel::setSearchQuery,
                 onSelectGroup = viewModel::setSelectedGroup,
@@ -493,7 +487,6 @@ private fun LiveIptvNavHost(
                     )
                 },
                 onToggleFavorite = viewModel::toggleFavorite,
-                onStartRecording = viewModel::toggleRecording,
                 updateBadgeTag = availableUpdateTag,
                 onClickUpdateBadge = { viewModel.openUpdateDialog(forceCheck = false) }
             )
@@ -521,7 +514,6 @@ private fun LiveIptvNavHost(
                     viewModel.resetChannelFilters()
                     navigateTopTab(FavoritesRoute)
                 },
-                onNavigateRecordings = { navigateTopTab(RecordingsRoute) },
                 onNavigateSettings = { navigateTopTab(SettingsRoute) },
                 onSearchChange = viewModel::setSearchQuery,
                 onSelectGroup = viewModel::setSelectedGroup,
@@ -545,7 +537,6 @@ private fun LiveIptvNavHost(
                     )
                 },
                 onToggleFavorite = viewModel::toggleFavorite,
-                onStartRecording = viewModel::toggleRecording,
                 updateBadgeTag = availableUpdateTag,
                 onClickUpdateBadge = { viewModel.openUpdateDialog(forceCheck = false) }
             )
@@ -595,7 +586,6 @@ private fun LiveIptvNavHost(
                 favoriteChannels.mapTo(HashSet(favoriteChannels.size)) { it.id }
             }
             val settings by viewModel.settings.collectAsStateWithLifecycle()
-            val recordingProgress by viewModel.recordingProgress.collectAsStateWithLifecycle()
             val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
 
             if (playerChannels.isNotEmpty()) {
@@ -604,15 +594,12 @@ private fun LiveIptvNavHost(
                     initialChannelId = route.channelId,
                     favoriteChannelIds = favoriteChannelIds,
                     settings = settings,
-                    recordingProgress = recordingProgress,
                     feedbackMessage = feedbackMessage,
                     onClearFeedback = viewModel::clearFeedback,
                     isInPipMode = isInPipMode,
-                    pipLeaveTrigger = pipLeaveTrigger,
                     onRegisterKeyHandler = { handler -> screenKeyHandler = handler },
                     onMarkWatched = viewModel::markChannelWatched,
                     onToggleFavorite = viewModel::toggleFavorite,
-                    onToggleRecording = viewModel::toggleRecording,
                     onBack = {
                         if (!navController.popBackStack()) {
                             navController.navigate(PlaylistsRoute) {
@@ -624,46 +611,6 @@ private fun LiveIptvNavHost(
             }
         }
 
-        composable<RecordingsRoute> {
-            val recordings by viewModel.recordings.collectAsStateWithLifecycle()
-            val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
-
-            RecordingsScreen(
-                recordings = recordings,
-                recordingsPath = viewModel.recordingsFolderPath(),
-                feedbackMessage = feedbackMessage,
-                onClearFeedback = viewModel::clearFeedback,
-                onNavigateHome = { navigateTopTab(PlaylistsRoute) },
-                onNavigateChannels = { navigateToChannelsGrid() },
-                onNavigateFavorites = {
-                    viewModel.resetChannelFilters()
-                    navigateTopTab(FavoritesRoute)
-                },
-                onNavigateSettings = { navigateTopTab(SettingsRoute) },
-                onPlayRecording = { rec ->
-                    navController.navigate(
-                        RecordingPlayerRoute(
-                            title = rec.channelName,
-                            filePath = rec.filePath
-                        )
-                    )
-                },
-                onDeleteRecording = viewModel::deleteRecording
-            )
-        }
-
-        composable<RecordingPlayerRoute> { backStackEntry ->
-            val route = backStackEntry.toRoute<RecordingPlayerRoute>()
-            val settings by viewModel.settings.collectAsStateWithLifecycle()
-
-            RecordingPlayerScreen(
-                title = route.title,
-                filePath = route.filePath,
-                settings = settings,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
         composable<SettingsRoute> {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -673,7 +620,6 @@ private fun LiveIptvNavHost(
             SettingsScreen(
                 settings = settings,
                 updateState = updateState,
-                recordingsPath = viewModel.recordingsFolderPath(),
                 isBusy = isBusy,
                 onAddUrl = { url, name -> viewModel.addPlaylistFromUrl(url, name) },
                 onAddFileUri = { uri -> viewModel.addPlaylistFromUri(uri) },
@@ -685,13 +631,10 @@ private fun LiveIptvNavHost(
                     viewModel.resetChannelFilters()
                     navigateTopTab(FavoritesRoute)
                 },
-                onNavigateRecordings = { navigateTopTab(RecordingsRoute) },
                 onResumeLastChange = viewModel::setResumeLast,
-                onPipEnabledChange = viewModel::setPipEnabled,
                 onBgAudioEnabledChange = viewModel::setBgAudioEnabled,
                 onShowLogosChange = viewModel::setShowLogos,
                 onBufferPresetChange = viewModel::setBufferPreset,
-                onRecLimitMinutesChange = viewModel::setRecLimitMinutes,
                 onClearRecents = viewModel::clearRecents,
                 onAspectModeChange = viewModel::setAspectMode,
                 onThemeModeChange = viewModel::setThemeMode,

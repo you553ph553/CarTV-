@@ -125,7 +125,6 @@ fun PlaylistsScreen(
     onClearFeedback: () -> Unit,
     onNavigateChannels: () -> Unit = {},
     onNavigateFavorites: () -> Unit,
-    onNavigateRecordings: () -> Unit,
     onNavigateSettings: () -> Unit,
     onOpenPlaylist: (PlaylistEntity) -> Unit,
     onPlayChannel: (ChannelEntity) -> Unit,
@@ -388,16 +387,6 @@ fun PlaylistsScreen(
                     onClick = onNavigateFavorites
                 )
             )
-            add(
-                QuickJumpPill(
-                    id = "pill_rec",
-                    label = "Enregistrements",
-                    icon = AppIcons.VideoLibrary,
-                    accent = palette.accentIndigo,
-                    testTag = "home_pill_recordings",
-                    onClick = onNavigateRecordings
-                )
-            )
             if (playlists.isNotEmpty()) {
                 add(
                     QuickJumpPill(
@@ -428,7 +417,6 @@ fun PlaylistsScreen(
             onNavigateHome = {},
             onNavigateChannels = onNavigateChannels,
             onNavigateFavorites = onNavigateFavorites,
-            onNavigateRecordings = onNavigateRecordings,
             onNavigateSettings = onNavigateSettings,
             updateBadgeTag = updateBadgeTag,
             onClickUpdateBadge = onClickUpdateBadge,

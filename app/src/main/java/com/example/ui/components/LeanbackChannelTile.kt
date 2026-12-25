@@ -75,8 +75,7 @@ fun LeanbackChannelCard(
     onFocused: () -> Unit = {},
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
-    onQuickFavorite: (() -> Unit)? = null,
-    onQuickRecord: (() -> Unit)? = null
+    onQuickFavorite: (() -> Unit)? = null
 ) {
     val palette = LocalAppColors.current
     var isFocused by remember { mutableStateOf(false) }
@@ -145,12 +144,6 @@ fun LeanbackChannelCard(
                         KeyEvent.KEYCODE_PROG_YELLOW -> {
                             if (onQuickFavorite != null) {
                                 onQuickFavorite()
-                                return@onPreviewKeyEvent true
-                            }
-                        }
-                        KeyEvent.KEYCODE_PROG_RED -> {
-                            if (onQuickRecord != null) {
-                                onQuickRecord()
                                 return@onPreviewKeyEvent true
                             }
                         }

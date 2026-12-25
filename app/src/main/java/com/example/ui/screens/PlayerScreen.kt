@@ -181,15 +181,12 @@ fun PlayerScreen(
     initialChannelId: Long,
     favoriteChannelIds: Set<Long>,
     settings: AppSettings,
-    recordingProgress: RecordingProgress?,
     feedbackMessage: String?,
     onClearFeedback: () -> Unit,
     isInPipMode: Boolean,
-    pipLeaveTrigger: Int,
     onRegisterKeyHandler: (((KeyEvent) -> Boolean)?) -> Unit,
     onMarkWatched: (Long) -> Unit,
     onToggleFavorite: (ChannelEntity) -> Unit,
-    onToggleRecording: (ChannelEntity) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -197,8 +194,6 @@ fun PlayerScreen(
     val rootFocusRequester = remember { FocusRequester() }
     val topBackFocusRequester = remember { FocusRequester() }
     val qualityFocusRequester = remember { FocusRequester() }
-    val recFocusRequester = remember { FocusRequester() }
-    val pipFocusRequester = remember { FocusRequester() }
     val favFocusRequester = remember { FocusRequester() }
     val listFocusRequester = remember { FocusRequester() }
 
@@ -349,41 +344,7 @@ fun PlayerScreen(
         showOverlay = true
     }
 
-    fun pipSupported(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
-
-    fun enterPip(): Boolean {
-        val activity = context as? Activity ?: return false
-        if (!pipSupported() || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-        return runCatching {
-            val params = PictureInPictureParams.Builder()
-                .setAspectRatio(Rational(16, 9))
-                .build()
-            activity.enterPictureInPictureMode(params)
-        }.getOrDefault(false)
-    }
-
-    fun triggerPipOrBgAudio() {
-        showOverlay = false
-        showZapHud = false
-        if (!exoPlayer.playWhenReady || PlayerHolder.pausedByAudioFocusLoss || PlayerHolder.pausedByUser) {
-            toastText = "Lecture en pause"
-            return
-        }
-        captureCurrentFrame(force = true)
-        if (enterPip()) return
-        forceBgAudioOnStop = true
-        PlayerHolder.keepAlive = true
-        PlayerHolder.setVideoTrackEnabled(false)
-        KeepAliveService.update(
-            context = context,
-            isRecording = KeepAliveService.isRecordingActive,
-            isBgAudio = true
-        )
-        toastText = "PIP indisponible — audio en arrière-plan"
-        (context as? Activity)?.moveTaskToBack(true)
-    }
+    // PiP and recording removed from UI menus.
 
     // Keep latest actions for Activity-level dispatchKeyEvent so CH+/CH- & 4 colored keys
     // ALWAYS execute immediately even without pressing OK first or when PlayerView is present.
@@ -465,18 +426,12 @@ fun PlayerScreen(
                 return@rememberUpdatedState true
             }
 
-            // 4 colored remote buttons (always active without pressing OK first):
-            // Rouge = Enregistrer, Vert = PIP, Jaune = Favoris, Bleu = Liste
+            // Remote shortcuts matching the 3 overlay actions:
+            // Rouge = Qualité, Jaune = Favoris, Bleu = Liste
             KeyEvent.KEYCODE_PROG_RED -> {
                 if (isFirst && currentChannel != null) {
-                    onToggleRecording(currentChannel)
+                    showQualityDialog = true
                     overlayInteractionTick++
-                }
-                return@rememberUpdatedState true
-            }
-            KeyEvent.KEYCODE_PROG_GREEN -> {
-                if (isFirst && currentChannel != null) {
-                    triggerPipOrBgAudio()
                 }
                 return@rememberUpdatedState true
             }
@@ -596,16 +551,6 @@ fun PlayerScreen(
             infoBannerOverride = null
             exoPlayer.prepare()
             exoPlayer.playWhenReady = true
-        }
-    }
-
-    // Auto-PiP when user presses Home (only when actively playing with audio focus)
-    LaunchedEffect(pipLeaveTrigger) {
-        if (pipLeaveTrigger > 0 && settings.pipEnabled && !childNavigationActive && !showChannelPicker && !showQualityDialog) {
-            if (exoPlayer.playWhenReady && !PlayerHolder.pausedByAudioFocusLoss && !PlayerHolder.pausedByUser) {
-                showOverlay = false
-                enterPip()
-            }
         }
     }
 
@@ -892,7 +837,7 @@ fun PlayerScreen(
             }
         } else if (showOverlay && !showChannelPicker) {
             delay(40L)
-            runCatching { recFocusRequester.requestFocus() }
+            runCatching { qualityFocusRequester.requestFocus() }
         } else if (!showOverlay && !showChannelPicker) {
             runCatching { rootFocusRequester.requestFocus() }
         }
@@ -962,38 +907,6 @@ fun PlayerScreen(
                 .testTag("exo_player_view")
         )
 
-        // Recording Live Badge (always visible during recording unless in PiP)
-        if (!isInPipMode && recordingProgress != null) {
-            val mins = recordingProgress.elapsedSeconds / 60
-            val secs = recordingProgress.elapsedSeconds % 60
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0xCC000000),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(20.dp)
-                    .testTag("player_rec_badge")
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .background(RecordingRed, CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = String.format(Locale.US, "REC %02d:%02d", mins, secs),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White
-                    )
-                }
-            }
-        }
-
         // Top Channel Info Overlay
         AnimatedVisibility(
             visible = !isInPipMode && (showOverlay || showZapHud || infoBannerOverride != null) && currentChannel != null,
@@ -1023,8 +936,7 @@ fun PlayerScreen(
                             .size(48.dp)
                             .focusRequester(topBackFocusRequester)
                             .focusProperties {
-                                right = qualityFocusRequester
-                                down = recFocusRequester
+                                down = qualityFocusRequester
                             }
                             .testTag("player_back_button")
                     ) {
@@ -1051,81 +963,6 @@ fun PlayerScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                    }
-                    if (showOverlay) {
-                        var isQualityFocused by remember { mutableStateOf(false) }
-                        val hasMultipleQualities = availableQualities.size > 1
-                        val qualityBadgeLabel = when {
-                            selectedQualityHeight != null ->
-                                VideoQualityHelper.formatShortBadge(selectedQualityHeight!!)
-                            currentVideoHeight > 0 && hasMultipleQualities ->
-                                "Auto · ${VideoQualityHelper.formatShortBadge(currentVideoHeight)}"
-                            currentVideoHeight > 0 ->
-                                VideoQualityHelper.formatShortBadge(currentVideoHeight)
-                            else -> stringResource(R.string.player_quality_button)
-                        }
-                        val qualityBorderColor = when {
-                            isQualityFocused -> Color.White
-                            selectedQualityHeight != null || hasMultipleQualities -> BroadcastBlue
-                            else -> Color(0x66FFFFFF)
-                        }
-                        Surface(
-                            onClick = {
-                                overlayInteractionTick++
-                                showQualityDialog = true
-                            },
-                            shape = RoundedCornerShape(24.dp),
-                            color = when {
-                                isQualityFocused -> Color(0x554DA3FF)
-                                selectedQualityHeight != null -> Color(0x44142438)
-                                else -> Color(0x55000000)
-                            },
-                            border = BorderStroke(if (isQualityFocused) 2.dp else 1.dp, qualityBorderColor),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .focusRequester(qualityFocusRequester)
-                                .focusProperties {
-                                    left = topBackFocusRequester
-                                    down = pipFocusRequester
-                                }
-                                .onFocusChanged { isQualityFocused = it.isFocused }
-                                .testTag("overlay_quality_button")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = stringResource(R.string.player_quality_title),
-                                    tint = if (selectedQualityHeight != null || hasMultipleQualities) BroadcastBlue else Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = qualityBadgeLabel,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(4.dp))
-                    }
-                    if (pipSupported()) {
-                        IconButton(
-                            onClick = { triggerPipOrBgAudio() },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("overlay_pip_button")
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.PictureInPictureAlt,
-                                contentDescription = stringResource(R.string.overlay_pip),
-                                tint = Color.White
-                            )
-                        }
                     }
                     if (channels.size > 1) {
                         IconButton(
@@ -1187,8 +1024,8 @@ fun PlayerScreen(
             }
         }
 
-        // Bottom 4 frameless colored buttons in exact remote order:
-        // Rouge = Enregistrer | Vert = PIP | Jaune = Favoris | Bleu = Liste
+        // Bottom 3 Android Auto-style frameless buttons:
+        // Qualité (écrou) | Favoris | Liste
         AnimatedVisibility(
             visible = !isInPipMode && showOverlay && currentChannel != null,
             enter = fadeIn(),
@@ -1200,57 +1037,44 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .background(BottomHudScrim)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.focusGroup()
                 ) {
                     val ch = currentChannel!!
-                    val isRec = recordingProgress != null
+                    val qualityLabel = when {
+                        selectedQualityHeight != null ->
+                            VideoQualityHelper.formatShortBadge(selectedQualityHeight!!)
+                        currentVideoHeight > 0 ->
+                            VideoQualityHelper.formatShortBadge(currentVideoHeight)
+                        else -> stringResource(R.string.player_quality_button)
+                    }
 
-                    // 1. Rouge = Enregistrer
+                    // 1. Écrou = Qualité de la chaîne (remplace Enregistrer)
                     TransparentColoredButton(
-                        icon = AppIcons.FiberManualRecord,
-                        label = if (isRec) stringResource(R.string.overlay_stop_rec) else stringResource(R.string.overlay_rec),
-                        remoteColor = RemoteRed,
-                        testTag = "overlay_rec_button",
+                        icon = Icons.Rounded.Settings,
+                        label = qualityLabel,
+                        remoteColor = BroadcastBlue,
+                        testTag = "overlay_quality_button",
                         modifier = Modifier
-                            .focusRequester(recFocusRequester)
+                            .focusRequester(qualityFocusRequester)
                             .focusProperties {
                                 left = listFocusRequester
-                                right = pipFocusRequester
+                                right = favFocusRequester
                                 up = topBackFocusRequester
-                                down = recFocusRequester
+                                down = qualityFocusRequester
                             },
                         onClick = {
-                            onToggleRecording(ch)
+                            showQualityDialog = true
                             overlayInteractionTick++
                         }
                     )
 
-                    // 2. Vert = PIP (fallback audio en arrière-plan)
-                    TransparentColoredButton(
-                        icon = AppIcons.PictureInPictureAlt,
-                        label = stringResource(R.string.overlay_pip),
-                        remoteColor = RemoteGreen,
-                        testTag = "overlay_pip_bottom_button",
-                        modifier = Modifier
-                            .focusRequester(pipFocusRequester)
-                            .focusProperties {
-                                left = recFocusRequester
-                                right = favFocusRequester
-                                up = topBackFocusRequester
-                                down = pipFocusRequester
-                            },
-                        onClick = {
-                            triggerPipOrBgAudio()
-                        }
-                    )
-
-                    // 3. Jaune = Favoris
+                    // 2. Jaune = Favoris
                     TransparentColoredButton(
                         icon = if (isCurrentFavorite) Icons.Rounded.Star else AppIcons.StarOutline,
                         label = if (isCurrentFavorite) "Retirer" else stringResource(R.string.nav_favorites),
@@ -1259,7 +1083,7 @@ fun PlayerScreen(
                         modifier = Modifier
                             .focusRequester(favFocusRequester)
                             .focusProperties {
-                                left = pipFocusRequester
+                                left = qualityFocusRequester
                                 right = listFocusRequester
                                 up = topBackFocusRequester
                                 down = favFocusRequester
@@ -1270,7 +1094,7 @@ fun PlayerScreen(
                         }
                     )
 
-                    // 4. Bleu = Liste
+                    // 3. Bleu = Liste
                     TransparentColoredButton(
                         icon = Icons.AutoMirrored.Rounded.List,
                         label = stringResource(R.string.overlay_list),
@@ -1280,7 +1104,7 @@ fun PlayerScreen(
                             .focusRequester(listFocusRequester)
                             .focusProperties {
                                 left = favFocusRequester
-                                right = recFocusRequester
+                                right = qualityFocusRequester
                                 up = topBackFocusRequester
                                 down = listFocusRequester
                             },
@@ -1414,7 +1238,6 @@ fun PlayerScreen(
             currentChannelId = activeChannelId,
             showLogos = settings.showLogos,
             onToggleFavorite = onToggleFavorite,
-            onToggleRecording = onToggleRecording,
             onSelectChannel = { realIdx ->
                 goToIndex(realIdx)
                 showChannelPicker = false
@@ -1431,7 +1254,6 @@ private fun LeanbackPlayerChannelGridOverlay(
     currentChannelId: Long,
     showLogos: Boolean,
     onToggleFavorite: (ChannelEntity) -> Unit,
-    onToggleRecording: (ChannelEntity) -> Unit,
     onSelectChannel: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1705,8 +1527,7 @@ private fun LeanbackPlayerChannelGridOverlay(
                                     },
                                 onClick = { onSelectChannel(realIdx) },
                                 onLongClick = { onToggleFavorite(ch) },
-                                onQuickFavorite = { onToggleFavorite(ch) },
-                                onQuickRecord = { onToggleRecording(ch) }
+                                onQuickFavorite = { onToggleFavorite(ch) }
                             )
                         }
                     }

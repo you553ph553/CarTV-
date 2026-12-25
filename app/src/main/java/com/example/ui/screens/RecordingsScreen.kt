@@ -98,11 +98,10 @@ fun RecordingsScreen(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         TvSideNavScaffold(
-            activeTab = TopTab.RECORDINGS,
+            activeTab = TopTab.NONE,
             onNavigateHome = onNavigateHome,
             onNavigateChannels = onNavigateChannels,
             onNavigateFavorites = onNavigateFavorites,
-            onNavigateRecordings = {},
             onNavigateSettings = onNavigateSettings,
             modifier = Modifier
                 .fillMaxSize()

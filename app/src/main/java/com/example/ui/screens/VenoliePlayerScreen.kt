@@ -200,7 +200,8 @@ fun VenoliePlayerScreen(
                         }
                     }
 
-                    KeyEvent.KEYCODE_CHANNEL_UP -> {
+                    KeyEvent.KEYCODE_CHANNEL_UP,
+                    KeyEvent.KEYCODE_PAGE_UP -> {
                         if (uiState !is VenoliePlayerUiState.Error) {
                             viewModel.zapNext()
                             true
@@ -218,7 +219,8 @@ fun VenoliePlayerScreen(
                         }
                     }
 
-                    KeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                    KeyEvent.KEYCODE_CHANNEL_DOWN,
+                    KeyEvent.KEYCODE_PAGE_DOWN -> {
                         if (uiState !is VenoliePlayerUiState.Error) {
                             viewModel.zapPrevious()
                             true

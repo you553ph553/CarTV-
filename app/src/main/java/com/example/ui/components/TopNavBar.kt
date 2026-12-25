@@ -82,19 +82,17 @@ enum class TopTab {
     HOME,
     CHANNELS,
     FAVORITES,
-    RECORDINGS,
     SETTINGS,
     NONE
 }
 
-private val RailShape = RoundedCornerShape(28.dp)
-private val RailItemShape = RoundedCornerShape(16.dp)
+private val RailShape = RoundedCornerShape(30.dp)
+private val RailItemShape = RoundedCornerShape(20.dp)
 
 /**
- * Floating 2027-inspired Android TV glass navigation shell:
- * - Collapsed by default into an iconic vertical glass rail.
- * - Glides open with spring physics on D-pad focus or mouse hover to reveal labels,
- *   brand identity, and clock over a soft gradient scrim with zero content reflow.
+ * Floating Android Auto-inspired navigation dock:
+ * - High-contrast calm vertical dock with generous rounded targets for touch & car radio controls.
+ * - Glides open with spring physics on radio/D-pad focus or hover to reveal labels and clock.
  */
 @Composable
 fun TvSideNavScaffold(
@@ -102,7 +100,6 @@ fun TvSideNavScaffold(
     onNavigateHome: () -> Unit,
     onNavigateChannels: () -> Unit = {},
     onNavigateFavorites: () -> Unit,
-    onNavigateRecordings: () -> Unit,
     onNavigateSettings: () -> Unit,
     updateBadgeTag: String? = null,
     onClickUpdateBadge: () -> Unit = onNavigateSettings,
@@ -187,7 +184,6 @@ fun TvSideNavScaffold(
             onNavigateHome = onNavigateHome,
             onNavigateChannels = onNavigateChannels,
             onNavigateFavorites = onNavigateFavorites,
-            onNavigateRecordings = onNavigateRecordings,
             onNavigateSettings = onNavigateSettings,
             onClickUpdateBadge = onClickUpdateBadge,
             modifier = Modifier
@@ -217,7 +213,6 @@ private fun TvFloatingRail(
     onNavigateHome: () -> Unit,
     onNavigateChannels: () -> Unit,
     onNavigateFavorites: () -> Unit,
-    onNavigateRecordings: () -> Unit,
     onNavigateSettings: () -> Unit,
     onClickUpdateBadge: () -> Unit,
     modifier: Modifier = Modifier
@@ -306,9 +301,11 @@ private fun TvFloatingRail(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.ic_launcher_artwork),
+                            painter = painterResource(id = R.drawable.ic_liveiptv_hd_foreground),
                             contentDescription = stringResource(R.string.iptv_app_name),
-                            modifier = Modifier.padding(3.dp)
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(3.dp)
                         )
                     }
                     Box(
@@ -361,7 +358,7 @@ private fun TvFloatingRail(
             Spacer(modifier = Modifier.weight(1f))
 
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.Start,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -389,15 +386,6 @@ private fun TvFloatingRail(
                     activeAccent = palette.favoriteGold,
                     testTag = "nav_favorites",
                     onClick = onNavigateFavorites
-                )
-                TvRailItem(
-                    label = stringResource(R.string.nav_recordings),
-                    icon = AppIcons.FiberManualRecord,
-                    selected = activeTab == TopTab.RECORDINGS,
-                    expanded = isExpanded,
-                    activeAccent = palette.recordingRed,
-                    testTag = "nav_recordings",
-                    onClick = onNavigateRecordings
                 )
                 TvRailItem(
                     label = stringResource(R.string.nav_settings),
@@ -533,7 +521,7 @@ private fun TvRailItem(
         shadowElevation = if (highlighted) 8.dp else 0.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minWidth = 48.dp, minHeight = 50.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -555,16 +543,16 @@ private fun TvRailItem(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(56.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             if (selected && !highlighted) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .padding(start = 3.dp)
-                        .width(3.5.dp)
-                        .height(22.dp)
+                        .padding(start = 4.dp)
+                        .width(4.dp)
+                        .height(26.dp)
                         .clip(CircleShape)
                         .background(accent)
                 )

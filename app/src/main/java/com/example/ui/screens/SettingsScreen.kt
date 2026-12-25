@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +66,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -86,36 +89,24 @@ import com.example.ui.components.TopTab
 import com.example.ui.components.TvSideNavScaffold
 import com.example.ui.theme.LocalAppColors
 
-private val RECORD_LIMIT_OPTIONS = listOf(
-    0 to "Illimitée",
-    30 to "30 minutes",
-    60 to "1 heure",
-    120 to "2 heures",
-    180 to "3 heures"
-)
-
 private val OVERLAY_TIMEOUT_OPTIONS = listOf(2, 4, 6, 7, 10)
-private val SettingCardShape = RoundedCornerShape(18.dp)
-private val ThemePillShape = RoundedCornerShape(12.dp)
+private val SettingCardShape = RoundedCornerShape(24.dp)
+private val ThemePillShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
     updateState: UpdateUiState,
-    recordingsPath: String,
     feedbackMessage: String?,
     onClearFeedback: () -> Unit,
     onNavigateHome: () -> Unit,
     onNavigateChannels: () -> Unit = {},
     onNavigateFavorites: () -> Unit,
-    onNavigateRecordings: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onResumeLastChange: (Boolean) -> Unit,
-    onPipEnabledChange: (Boolean) -> Unit,
     onBgAudioEnabledChange: (Boolean) -> Unit,
     onShowLogosChange: (Boolean) -> Unit,
     onBufferPresetChange: (BufferPreset) -> Unit,
-    onRecLimitMinutesChange: (Int) -> Unit,
     onClearRecents: () -> Unit,
     onAspectModeChange: (AspectMode) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
@@ -162,7 +153,6 @@ fun SettingsScreen(
             onNavigateHome = onNavigateHome,
             onNavigateChannels = onNavigateChannels,
             onNavigateFavorites = onNavigateFavorites,
-            onNavigateRecordings = onNavigateRecordings,
             onNavigateSettings = {},
             modifier = Modifier
                 .fillMaxSize()
@@ -191,19 +181,20 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(18.dp)
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.16f else 0.12f),
-                                    border = BorderStroke(1.dp, palette.broadcastBlue.copy(alpha = 0.28f)),
-                                    modifier = Modifier.size(60.dp)
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.5.dp, palette.outlineSubtle.copy(alpha = 0.45f)),
+                                    shadowElevation = 4.dp,
+                                    modifier = Modifier.size(72.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Settings,
-                                            contentDescription = null,
-                                            tint = palette.broadcastBlue,
-                                            modifier = Modifier.size(30.dp)
-                                        )
-                                    }
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_liveiptv_hd_foreground),
+                                        contentDescription = stringResource(R.string.iptv_app_name),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(6.dp)
+                                    )
                                 }
 
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -265,17 +256,14 @@ fun SettingsScreen(
                             SettingsListColumn(
                                 settings = settings,
                                 updateState = updateState,
-                                recordingsPath = recordingsPath,
                                 isBusy = isBusy,
                                 onOpenAddUrlDialog = { showAddUrlDialog = true },
                                 onOpenFilePicker = { filePickerLauncher.launch(arrayOf("*/*")) },
                                 onThemeModeChange = onThemeModeChange,
                                 onResumeLastChange = onResumeLastChange,
-                                onPipEnabledChange = onPipEnabledChange,
                                 onBgAudioEnabledChange = onBgAudioEnabledChange,
                                 onShowLogosChange = onShowLogosChange,
                                 onBufferPresetChange = onBufferPresetChange,
-                                onRecLimitMinutesChange = onRecLimitMinutesChange,
                                 onRequestClearHistory = { showClearHistoryDialog = true },
                                 onAspectModeChange = onAspectModeChange,
                                 onKeepScreenOnChange = onKeepScreenOnChange,
@@ -288,32 +276,52 @@ fun SettingsScreen(
                         }
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            Text(
-                                text = stringResource(R.string.nav_settings),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary
-                            )
-                            Text(
-                                text = stringResource(R.string.iptv_settings_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textSecondary
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, palette.outlineSubtle.copy(alpha = 0.45f)),
+                                    shadowElevation = 3.dp,
+                                    modifier = Modifier.size(54.dp)
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_liveiptv_hd_foreground),
+                                        contentDescription = stringResource(R.string.iptv_app_name),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(4.dp)
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.nav_settings),
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.textPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.iptv_settings_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textSecondary
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
                             SettingsListColumn(
                                 settings = settings,
                                 updateState = updateState,
-                                recordingsPath = recordingsPath,
                                 isBusy = isBusy,
                                 onOpenAddUrlDialog = { showAddUrlDialog = true },
                                 onOpenFilePicker = { filePickerLauncher.launch(arrayOf("*/*")) },
                                 onThemeModeChange = onThemeModeChange,
                                 onResumeLastChange = onResumeLastChange,
-                                onPipEnabledChange = onPipEnabledChange,
                                 onBgAudioEnabledChange = onBgAudioEnabledChange,
                                 onShowLogosChange = onShowLogosChange,
                                 onBufferPresetChange = onBufferPresetChange,
-                                onRecLimitMinutesChange = onRecLimitMinutesChange,
                                 onRequestClearHistory = { showClearHistoryDialog = true },
                                 onAspectModeChange = onAspectModeChange,
                                 onKeepScreenOnChange = onKeepScreenOnChange,
@@ -431,17 +439,14 @@ private fun SidebarStatRow(
 private fun SettingsListColumn(
     settings: AppSettings,
     updateState: UpdateUiState,
-    recordingsPath: String,
     isBusy: Boolean,
     onOpenAddUrlDialog: () -> Unit,
     onOpenFilePicker: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onResumeLastChange: (Boolean) -> Unit,
-    onPipEnabledChange: (Boolean) -> Unit,
     onBgAudioEnabledChange: (Boolean) -> Unit,
     onShowLogosChange: (Boolean) -> Unit,
     onBufferPresetChange: (BufferPreset) -> Unit,
-    onRecLimitMinutesChange: (Int) -> Unit,
     onRequestClearHistory: () -> Unit,
     onAspectModeChange: (AspectMode) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
@@ -452,9 +457,6 @@ private fun SettingsListColumn(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAppColors.current
-    val recLimitLabel = remember(settings.recLimitMinutes) {
-        RECORD_LIMIT_OPTIONS.firstOrNull { it.first == settings.recLimitMinutes }?.second ?: "Illimitée"
-    }
     val updateValueText = when (updateState) {
         is UpdateUiState.Available -> "Maj ${updateState.release.tagName}"
         UpdateUiState.Checking -> "Vérification…"
@@ -475,12 +477,12 @@ private fun SettingsListColumn(
     }
 
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 36.dp),
         modifier = modifier
     ) {
         item(key = "header_playlists") {
-            SettingsSectionHeader(title = "Listes de lecture (M3U)", topPadding = 0)
+            SettingsSectionHeader(title = "Playlists (M3U)", topPadding = 0)
         }
 
         if (isBusy) {
@@ -572,21 +574,10 @@ private fun SettingsListColumn(
             )
         }
 
-        item(key = "pip") {
-            SettingSwitchRow(
-                title = "Picture-in-Picture (PiP)",
-                description = "La chaîne continue dans une fenêtre flottante quand vous quittez.",
-                leadingIcon = AppIcons.PictureInPictureAlt,
-                checked = settings.pipEnabled,
-                testTag = "setting_pip",
-                onToggle = { onPipEnabledChange(!settings.pipEnabled) }
-            )
-        }
-
         item(key = "bg_audio") {
             SettingSwitchRow(
                 title = "Audio en arrière-plan",
-                description = "Le son continue dans les menus d'Android TV (sans PiP).",
+                description = "Le son continue lorsque vous quittez l'écran du lecteur.",
                 leadingIcon = AppIcons.LiveTv,
                 checked = settings.bgAudioEnabled,
                 testTag = "setting_bg_audio",
@@ -662,23 +653,7 @@ private fun SettingsListColumn(
         }
 
         item(key = "header_system") {
-            SettingsSectionHeader(title = "Enregistrements & Système")
-        }
-
-        item(key = "rec_limit") {
-            SettingValueRow(
-                title = "Durée maximale d'enregistrement",
-                description = "Arrêt automatique passé ce délai.",
-                valueText = recLimitLabel,
-                valueColor = palette.recordingRed,
-                leadingIcon = AppIcons.FiberManualRecord,
-                testTag = "setting_rec_limit",
-                onClick = {
-                    val idx = RECORD_LIMIT_OPTIONS.indexOfFirst { it.first == settings.recLimitMinutes }
-                    val next = RECORD_LIMIT_OPTIONS[(idx + 1) % RECORD_LIMIT_OPTIONS.size].first
-                    onRecLimitMinutesChange(next)
-                }
-            )
+            SettingsSectionHeader(title = "Système")
         }
 
         item(key = "user_agent") {
@@ -689,17 +664,6 @@ private fun SettingsListColumn(
                 leadingIcon = AppIcons.Public,
                 testTag = "setting_user_agent",
                 onClick = onOpenUserAgentDialog
-            )
-        }
-
-        item(key = "rec_folder") {
-            SettingValueRow(
-                title = "Dossier des enregistrements",
-                description = recordingsPath,
-                valueText = "",
-                leadingIcon = AppIcons.FolderOpen,
-                testTag = "setting_rec_folder",
-                onClick = {}
             )
         }
 
@@ -809,7 +773,7 @@ private fun VersionUpdateSpotlightCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Live IPTV v$versionName",
+                        text = "CarTV+ v$versionName",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = palette.textPrimary
@@ -986,30 +950,31 @@ private fun SettingValueRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .heightIn(min = 66.dp)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leadingIcon != null) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = valueColor.copy(alpha = if (palette.isDark) 0.14f else 0.11f),
-                    modifier = Modifier.size(40.dp)
+                    shape = CircleShape,
+                    color = valueColor.copy(alpha = if (palette.isDark) 0.16f else 0.12f),
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = leadingIcon,
                             contentDescription = null,
                             tint = if (enabled) valueColor else palette.textSecondary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(16.dp))
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.textPrimary
                 )
@@ -1086,30 +1051,31 @@ private fun SettingSwitchRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .heightIn(min = 66.dp)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leadingIcon != null) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = tint.copy(alpha = if (palette.isDark) 0.14f else 0.11f),
-                    modifier = Modifier.size(40.dp)
+                    shape = CircleShape,
+                    color = tint.copy(alpha = if (palette.isDark) 0.16f else 0.12f),
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = leadingIcon,
                             contentDescription = null,
                             tint = tint,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(16.dp))
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.textPrimary
                 )

@@ -155,8 +155,12 @@ object CarKeys {
     /** À appeler depuis dispatchKeyEvent. Les flèches et OK restent gérés par Android. */
     fun onKey(event: KeyEvent): Boolean {
         val command = when (event.keyCode) {
-            KeyEvent.KEYCODE_MEDIA_NEXT -> CarCommand.NEXT
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> CarCommand.PREVIOUS
+            KeyEvent.KEYCODE_MEDIA_NEXT,
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+            KeyEvent.KEYCODE_MEDIA_STEP_FORWARD -> CarCommand.NEXT
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+            KeyEvent.KEYCODE_MEDIA_REWIND,
+            KeyEvent.KEYCODE_MEDIA_STEP_BACKWARD -> CarCommand.PREVIOUS
             KeyEvent.KEYCODE_MEDIA_PLAY -> CarCommand.PLAY
             KeyEvent.KEYCODE_MEDIA_PAUSE -> CarCommand.PAUSE
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
@@ -188,6 +192,8 @@ object CarKeys {
             created.setCallback(object : MediaSession.Callback() {
                 override fun onSkipToNext() = press(CarCommand.NEXT)
                 override fun onSkipToPrevious() = press(CarCommand.PREVIOUS)
+                override fun onFastForward() = press(CarCommand.NEXT)
+                override fun onRewind() = press(CarCommand.PREVIOUS)
                 override fun onPlay() = press(CarCommand.PLAY)
                 override fun onPause() = press(CarCommand.PAUSE)
                 override fun onStop() = press(CarCommand.PAUSE)

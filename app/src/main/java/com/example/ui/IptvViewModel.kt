@@ -206,7 +206,7 @@ class IptvViewModel(application: Application) : AndroidViewModel(application) {
                 StartupTarget.Home
             }
             GitHubUpdateManager.cleanupOldUpdates(getApplication())
-            kotlinx.coroutines.delay(2_500L)
+            kotlinx.coroutines.delay(1_200L)
             checkForUpdates(silent = true)
         }
     }
@@ -324,7 +324,8 @@ class IptvViewModel(application: Application) : AndroidViewModel(application) {
                     currentVersionName = BuildConfig.VERSION_NAME,
                     currentVersionCode = BuildConfig.VERSION_CODE
                 )
-                if (isNewer) {
+                val hasInstallTarget = release.apkUrl.isNotBlank() || release.releasePageUrl.isNotBlank()
+                if (isNewer && hasInstallTarget) {
                     val alreadyDismissed = silent && dismissedUpdateTag == release.tagName
                     _updateState.value = UpdateUiState.Available(release, BuildConfig.VERSION_NAME)
                     if (!alreadyDismissed) {

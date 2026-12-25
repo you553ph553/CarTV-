@@ -281,7 +281,7 @@ fun VenoliePlayerScreen(
             is VenoliePlayerUiState.WebViewFallback -> {
                 CarKeys.updateNowPlaying(
                     title = s.channelName,
-                    group = "SNRT · WebView",
+                    group = "Maroc",
                     index = s.channelIndex,
                     total = s.totalChannels,
                     isPlaying = true,
@@ -542,8 +542,8 @@ fun VenoliePlayerScreen(
                         channelName = state.channelName,
                         channelIndex = state.channelIndex,
                         totalChannels = state.totalChannels,
-                        modeLabel = "Lecteur natif ExoPlayer (HLS)",
-                        sourceNote = state.sourceNote,
+                        modeLabel = "Direct",
+                        sourceNote = null,
                         resizeModeFit = state.resizeModeFit,
                         isWebViewMode = false,
                         onDismiss = { showOverlay = false },
@@ -552,7 +552,7 @@ fun VenoliePlayerScreen(
                         onToggleResize = viewModel::toggleResizeMode,
                         onToggleMode = {
                             showOverlay = false
-                            viewModel.switchToWebViewFallback("Bascule manuelle vers WebView")
+                            viewModel.switchToWebViewFallback("Mode secours")
                         },
                         onReload = {
                             showOverlay = false
@@ -604,8 +604,8 @@ fun VenoliePlayerScreen(
                         channelName = state.channelName,
                         channelIndex = state.channelIndex,
                         totalChannels = state.totalChannels,
-                        modeLabel = "WebView plein écran (secours)",
-                        sourceNote = state.reason,
+                        modeLabel = "Mode secours",
+                        sourceNote = null,
                         resizeModeFit = true,
                         isWebViewMode = true,
                         onDismiss = { showOverlay = false },
@@ -670,9 +670,9 @@ fun VenoliePlayerScreen(
                             )
                             if (state.canTryWebView) {
                                 OverlayPillButton(
-                                    label = "Mode WebView",
+                                    label = "Mode secours",
                                     accent = LiveEmerald,
-                                    onClick = { viewModel.switchToWebViewFallback("Lancement manuel WebView") },
+                                    onClick = { viewModel.switchToWebViewFallback("Mode secours") },
                                     modifier = Modifier.testTag("venolie_webview_button")
                                 )
                             }
@@ -767,12 +767,7 @@ private fun VenolieInfoOverlay(
                     )
                 }
                 Text(
-                    text = buildString {
-                        append("Chaîne ${channelIndex + 1}/$totalChannels • $modeLabel")
-                        if (!sourceNote.isNullOrBlank()) {
-                            append(" • $sourceNote")
-                        }
-                    },
+                    text = "Chaîne ${channelIndex + 1}/$totalChannels • $modeLabel",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.78f),
                     maxLines = 1,
@@ -813,14 +808,14 @@ private fun VenolieInfoOverlay(
                 }
                 if (!isWebViewMode) {
                     OverlayPillButton(
-                        label = if (resizeModeFit) "Format : FIT" else "Format : ZOOM",
+                        label = if (resizeModeFit) "Format : Ajusté" else "Format : Rempli",
                         accent = BroadcastBlue,
                         onClick = onToggleResize,
                         modifier = Modifier.testTag("venolie_resize_button")
                     )
                 }
                 OverlayPillButton(
-                    label = if (isWebViewMode) "Lecteur natif" else "WebView secours",
+                    label = if (isWebViewMode) "Mode direct" else "Mode secours",
                     accent = LiveEmerald,
                     onClick = onToggleMode,
                     modifier = Modifier.testTag("venolie_switch_mode_button")

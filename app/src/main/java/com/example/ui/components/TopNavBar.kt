@@ -530,8 +530,6 @@ private fun TvRailItem(
             .hoverable(interactionSource)
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(
-                interactionSource = interactionSource,
-                indication = null,
                 role = Role.Tab,
                 onClick = onClick
             )

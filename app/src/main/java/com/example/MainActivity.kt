@@ -9,15 +9,18 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -104,7 +106,6 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
     }
 
     private var isInPipState by mutableStateOf(false)
-    private var pipLeaveTrigger by mutableIntStateOf(0)
     private var activeKeyEventHandler: ((KeyEvent) -> Boolean)? = null
     private var activeMenuCommandHandler: ((CarCommand) -> Boolean)? = null
 
@@ -117,7 +118,6 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
             LiveIptvTheme(themeMode = rootSettings.themeMode) {
                 LiveIptvNavHost(
                     isInPipMode = isInPipState,
-                    pipLeaveTrigger = pipLeaveTrigger,
                     onRegisterKeyHandler = { handler -> activeKeyEventHandler = handler },
                     onRegisterMenuCommandHandler = { handler -> activeMenuCommandHandler = handler },
                     viewModel = sharedViewModel
@@ -149,11 +149,6 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
         return super.dispatchKeyEvent(event)
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        pipLeaveTrigger++
-    }
-
     override fun onPictureInPictureModeChanged(
         isInPictureInPictureMode: Boolean,
         newConfig: Configuration
@@ -166,7 +161,6 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
 @Composable
 private fun LiveIptvNavHost(
     isInPipMode: Boolean,
-    pipLeaveTrigger: Int,
     onRegisterKeyHandler: (((KeyEvent) -> Boolean)?) -> Unit,
     onRegisterMenuCommandHandler: (((CarCommand) -> Boolean)?) -> Unit,
     viewModel: IptvViewModel = viewModel()
@@ -228,45 +222,52 @@ private fun LiveIptvNavHost(
 
     DisposableEffect(focusManager, hostView) {
         onRegisterMenuCommandHandler { command ->
+            if (!hostView.isAttachedToWindow) return@onRegisterMenuCommandHandler false
             when (command) {
                 CarCommand.NEXT -> {
-                    focusManager.moveFocus(FocusDirection.Next) ||
-                        focusManager.moveFocus(FocusDirection.Down) ||
-                        focusManager.moveFocus(FocusDirection.Right)
+                    runCatching {
+                        focusManager.moveFocus(FocusDirection.Next) ||
+                            focusManager.moveFocus(FocusDirection.Down) ||
+                            focusManager.moveFocus(FocusDirection.Right)
+                    }.getOrDefault(false)
                 }
                 CarCommand.PREVIOUS -> {
-                    focusManager.moveFocus(FocusDirection.Previous) ||
-                        focusManager.moveFocus(FocusDirection.Up) ||
-                        focusManager.moveFocus(FocusDirection.Left)
+                    runCatching {
+                        focusManager.moveFocus(FocusDirection.Previous) ||
+                            focusManager.moveFocus(FocusDirection.Up) ||
+                            focusManager.moveFocus(FocusDirection.Left)
+                    }.getOrDefault(false)
                 }
                 CarCommand.SELECT, CarCommand.PLAY, CarCommand.PAUSE -> {
-                    val down = KeyEvent(
-                        0L,
-                        0L,
-                        KeyEvent.ACTION_DOWN,
-                        KeyEvent.KEYCODE_DPAD_CENTER,
-                        0,
-                        0,
-                        KeyCharacterMap.VIRTUAL_KEYBOARD,
-                        0,
-                        0,
-                        InputDevice.SOURCE_DPAD
-                    )
-                    val up = KeyEvent(
-                        0L,
-                        0L,
-                        KeyEvent.ACTION_UP,
-                        KeyEvent.KEYCODE_DPAD_CENTER,
-                        0,
-                        0,
-                        KeyCharacterMap.VIRTUAL_KEYBOARD,
-                        0,
-                        0,
-                        InputDevice.SOURCE_DPAD
-                    )
-                    val d = hostView.dispatchKeyEvent(down)
-                    val u = hostView.dispatchKeyEvent(up)
-                    d || u
+                    runCatching {
+                        val down = KeyEvent(
+                            0L,
+                            0L,
+                            KeyEvent.ACTION_DOWN,
+                            KeyEvent.KEYCODE_DPAD_CENTER,
+                            0,
+                            0,
+                            KeyCharacterMap.VIRTUAL_KEYBOARD,
+                            0,
+                            0,
+                            InputDevice.SOURCE_DPAD
+                        )
+                        val up = KeyEvent(
+                            0L,
+                            0L,
+                            KeyEvent.ACTION_UP,
+                            KeyEvent.KEYCODE_DPAD_CENTER,
+                            0,
+                            0,
+                            KeyCharacterMap.VIRTUAL_KEYBOARD,
+                            0,
+                            0,
+                            InputDevice.SOURCE_DPAD
+                        )
+                        val d = hostView.dispatchKeyEvent(down)
+                        val u = hostView.dispatchKeyEvent(up)
+                        d || u
+                    }.getOrDefault(false)
                 }
                 CarCommand.BACK -> false
             }
@@ -289,10 +290,10 @@ private fun LiveIptvNavHost(
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        enterTransition = { EnterTransition.None },
-        exitTransition = { ExitTransition.None },
-        popEnterTransition = { EnterTransition.None },
-        popExitTransition = { ExitTransition.None }
+        enterTransition = { fadeIn(animationSpec = tween(140)) },
+        exitTransition = { fadeOut(animationSpec = tween(100)) },
+        popEnterTransition = { fadeIn(animationSpec = tween(140)) },
+        popExitTransition = { fadeOut(animationSpec = tween(100)) }
     ) {
         composable<PlaylistsRoute> {
             val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -608,6 +609,19 @@ private fun LiveIptvNavHost(
                         }
                     }
                 )
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                ) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(44.dp)
+                    )
+                }
             }
         }
 

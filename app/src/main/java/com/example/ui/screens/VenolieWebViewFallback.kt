@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -154,24 +156,29 @@ fun VenolieWebViewFallback(
     var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     var fullscreenContainer by remember { mutableStateOf<FrameLayout?>(null) }
 
+    var isDisposed by remember { mutableStateOf(false) }
+
     DisposableEffect(lifecycleOwner, webViewRef) {
         val observer = LifecycleEventObserver { _, event ->
             val wv = webViewRef ?: return@LifecycleEventObserver
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> {
-                    wv.onResume()
-                    wv.resumeTimers()
-                    if (!com.example.player.PlayerHolder.isOtherAudioPlaying(wv.context)) {
-                        wv.evaluateJavascript(JS_RESUME_PLAYBACK, null)
-                        wv.evaluateJavascript(JS_ISOLATE_AND_PLAY, null)
+            if (isDisposed) return@LifecycleEventObserver
+            runCatching {
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> {
+                        wv.onResume()
+                        wv.resumeTimers()
+                        if (!com.example.player.PlayerHolder.isOtherAudioPlaying(wv.context)) {
+                            wv.evaluateJavascript(JS_RESUME_PLAYBACK, null)
+                            wv.evaluateJavascript(JS_ISOLATE_AND_PLAY, null)
+                        }
                     }
+                    Lifecycle.Event.ON_PAUSE,
+                    Lifecycle.Event.ON_STOP -> {
+                        wv.evaluateJavascript(JS_PAUSE_PLAYBACK, null)
+                        wv.onPause()
+                    }
+                    else -> Unit
                 }
-                Lifecycle.Event.ON_PAUSE,
-                Lifecycle.Event.ON_STOP -> {
-                    wv.evaluateJavascript(JS_PAUSE_PLAYBACK, null)
-                    wv.onPause()
-                }
-                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -182,13 +189,16 @@ fun VenolieWebViewFallback(
 
     DisposableEffect(Unit) {
         onDispose {
+            isDisposed = true
             onWebViewRef(null)
             runCatching { customViewCallback?.onCustomViewHidden() }
-            webViewRef?.apply {
-                stopLoading()
-                loadUrl("about:blank")
-                removeAllViews()
-                destroy()
+            runCatching {
+                webViewRef?.apply {
+                    stopLoading()
+                    loadUrl("about:blank")
+                    removeAllViews()
+                    destroy()
+                }
             }
             webViewRef = null
         }
@@ -209,12 +219,18 @@ fun VenolieWebViewFallback(
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
                 }
-                val wv = object : WebView(ctx) {
-                    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-                        if (onKeyEvent(event)) return true
-                        return super.dispatchKeyEvent(event)
+                val wv = runCatching {
+                    object : WebView(ctx) {
+                        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                            if (onKeyEvent(event)) return true
+                            return super.dispatchKeyEvent(event)
+                        }
                     }
-                }.apply {
+                }.onFailure { err ->
+                    onError(err.localizedMessage ?: "Lecteur de secours indisponible")
+                }.getOrNull() ?: return@AndroidView container
+
+                wv.apply {
                     layoutParams = FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT
@@ -311,9 +327,18 @@ fun VenolieWebViewFallback(
                         override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                             super.onPageFinished(view, finishedUrl)
                             VenolieStreamExtractor.logI("[WEBVIEW] Page finished: $finishedUrl")
-                            view?.evaluateJavascript(JS_ISOLATE_AND_PLAY, null)
-                            view?.postDelayed({ view.evaluateJavascript(JS_ISOLATE_AND_PLAY, null) }, 1200L)
-                            view?.postDelayed({ view.evaluateJavascript(JS_ISOLATE_AND_PLAY, null) }, 3000L)
+                            if (isDisposed || view == null) return
+                            runCatching { view.evaluateJavascript(JS_ISOLATE_AND_PLAY, null) }
+                            view.postDelayed({
+                                if (!isDisposed && view.isAttachedToWindow) {
+                                    runCatching { view.evaluateJavascript(JS_ISOLATE_AND_PLAY, null) }
+                                }
+                            }, 1200L)
+                            view.postDelayed({
+                                if (!isDisposed && view.isAttachedToWindow) {
+                                    runCatching { view.evaluateJavascript(JS_ISOLATE_AND_PLAY, null) }
+                                }
+                            }, 3000L)
                         }
 
                         override fun onReceivedError(
@@ -322,7 +347,7 @@ fun VenolieWebViewFallback(
                             error: WebResourceError?
                         ) {
                             if (request?.isForMainFrame == true) {
-                                onError(error?.description?.toString() ?: "Erreur de chargement WebView")
+                                onError("Lecture temporairement indisponible")
                             }
                         }
                     }
@@ -331,9 +356,9 @@ fun VenolieWebViewFallback(
                 container.addView(wv)
                 webViewRef = wv
                 onWebViewRef(wv)
-                wv.requestFocus()
+                runCatching { wv.requestFocus() }
                 if (VenolieStreamExtractor.isSafeHttpUrl(url)) {
-                    wv.loadUrl(url)
+                    runCatching { wv.loadUrl(url) }
                 }
                 container
             },
@@ -371,23 +396,27 @@ fun HiddenVenolieExtractorProbe(
 
     DisposableEffect(Unit) {
         onDispose {
-            probeWebView?.apply {
-                stopLoading()
-                loadUrl("about:blank")
-                removeAllViews()
-                destroy()
+            runCatching {
+                probeWebView?.apply {
+                    stopLoading()
+                    loadUrl("about:blank")
+                    removeAllViews()
+                    destroy()
+                }
             }
             probeWebView = null
         }
     }
 
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.size(1.dp),
         factory = { ctx ->
-            WebView(ctx).apply {
-                alpha = 0f
-                isFocusable = false
-                isClickable = false
+            runCatching {
+                WebView(ctx).apply {
+                    layoutParams = FrameLayout.LayoutParams(1, 1)
+                    alpha = 0f
+                    isFocusable = false
+                    isClickable = false
                 settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
@@ -454,8 +483,11 @@ fun HiddenVenolieExtractorProbe(
                 probeWebView = this
                 if (VenolieStreamExtractor.isSafeHttpUrl(pageUrl)) {
                     VenolieStreamExtractor.logI("[PROBE] Starting invisible WebView probe on $pageUrl")
-                    loadUrl(pageUrl)
+                    runCatching { loadUrl(pageUrl) }
                 }
+            }
+            }.getOrElse {
+                View(ctx).apply { layoutParams = FrameLayout.LayoutParams(1, 1) }
             }
         }
     )

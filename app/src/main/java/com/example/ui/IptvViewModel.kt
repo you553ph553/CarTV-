@@ -189,14 +189,18 @@ class IptvViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.ensureDefaultPlaylistSeeded(settingsStore)
-            val (loadedSnrt, source) = SnrtChannels.loadChannels(getApplication())
-            _snrtChannels.value = loadedSnrt
-            _snrtConfigSource.value = source
-            _snrtPlaylistId.value = repository.ensureSnrtPlaylistSeeded()
+            runCatching { repository.ensureDefaultPlaylistSeeded(settingsStore) }
+            val loadedPair = runCatching { SnrtChannels.loadChannels(getApplication()) }.getOrNull()
+            if (loadedPair != null) {
+                _snrtChannels.value = loadedPair.first
+                _snrtConfigSource.value = loadedPair.second
+            }
+            _snrtPlaylistId.value = runCatching { repository.ensureSnrtPlaylistSeeded() }.getOrDefault(0L)
             val prefs = runCatching { settingsStore.settingsFlow.first() }.getOrDefault(AppSettings())
             val targetChannel = if (prefs.resumeLast) {
-                repository.getLastWatchedChannel() ?: repository.getFirstChannel()
+                runCatching {
+                    repository.getLastWatchedChannel() ?: repository.getFirstChannel()
+                }.getOrNull()
             } else {
                 null
             }
@@ -205,9 +209,9 @@ class IptvViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 StartupTarget.Home
             }
-            GitHubUpdateManager.cleanupOldUpdates(getApplication())
+            runCatching { GitHubUpdateManager.cleanupOldUpdates(getApplication()) }
             kotlinx.coroutines.delay(1_200L)
-            checkForUpdates(silent = true)
+            runCatching { checkForUpdates(silent = true) }
         }
     }
 

@@ -723,8 +723,9 @@ object SnrtChannels {
 
         inspect(root)
 
-        if (foundFullUrl != null) {
-            val normalized = foundFullUrl!!.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+        val resolvedFullUrl = foundFullUrl
+        if (resolvedFullUrl != null) {
+            val normalized = resolvedFullUrl.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
             val expMs = foundExpiryHint ?: extractExpiryFromUrl(normalized, nowMs) ?: (nowMs + DEFAULT_TOKEN_TTL_MS)
             return ParsedTokenResult(normalized, expMs)
         }

@@ -196,7 +196,7 @@ fun SnrtScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "DIRECT HLS",
+                                        text = "EN DIRECT",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.7.sp,
@@ -346,12 +346,12 @@ fun SnrtScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Lire Al Aoula via Venolie",
+                                contentDescription = "Lire Al Aoula",
                                 tint = if (isVenolieFocused) palette.onFocusPill else palette.liveEmerald,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Al Aoula (Venolie)",
+                                text = "Al Aoula",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isVenolieFocused) palette.onFocusPill else palette.textPrimary,

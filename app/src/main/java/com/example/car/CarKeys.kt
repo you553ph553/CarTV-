@@ -72,7 +72,7 @@ object CarKeys {
                 if (current.get() === activity) {
                     cancelPendingSelect()
                     if (!keepAliveActive) {
-                        session?.isActive = false
+                        runCatching { session?.isActive = false }
                     }
                 }
             }
@@ -91,7 +91,7 @@ object CarKeys {
         if (active) {
             activate()
         } else if (current.get() == null) {
-            session?.isActive = false
+            runCatching { session?.isActive = false }
         }
     }
 
@@ -111,17 +111,19 @@ object CarKeys {
         lastIsPlaying = isPlaying
 
         val s = ensureSession(appRef) ?: return
-        val metadata = MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, group?.takeIf { it.isNotBlank() } ?: "CarTV+")
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, "CarTV+")
-            .putLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER, lastTrackNumber)
-            .putLong(MediaMetadata.METADATA_KEY_NUM_TRACKS, lastTotalTracks)
-            .putLong(MediaMetadata.METADATA_KEY_DURATION, -1L)
-            .build()
-        s.setMetadata(metadata)
-        s.isActive = true
-        pushPlaybackState(s, isPlaying = isPlaying, isBuffering = isBuffering)
+        runCatching {
+            val metadata = MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, group?.takeIf { it.isNotBlank() } ?: "CarTV+")
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, "CarTV+")
+                .putLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER, lastTrackNumber)
+                .putLong(MediaMetadata.METADATA_KEY_NUM_TRACKS, lastTotalTracks)
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, -1L)
+                .build()
+            s.setMetadata(metadata)
+            s.isActive = true
+            pushPlaybackState(s, isPlaying = isPlaying, isBuffering = isBuffering)
+        }
     }
 
     fun updatePlaybackState(isPlaying: Boolean, isBuffering: Boolean = false) {
@@ -137,19 +139,21 @@ object CarKeys {
         lastTotalTracks = 0L
         lastIsPlaying = false
         val s = session ?: return
-        s.setMetadata(
-            MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, "CarTV+")
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Sélectionnez une chaîne")
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, "CarTV+")
-                .build()
-        )
-        s.setPlaybackState(
-            PlaybackState.Builder()
-                .setActions(SUPPORTED_ACTIONS)
-                .setState(PlaybackState.STATE_STOPPED, 0L, 0f)
-                .build()
-        )
+        runCatching {
+            s.setMetadata(
+                MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, "CarTV+")
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, "Sélectionnez une chaîne")
+                    .putString(MediaMetadata.METADATA_KEY_ALBUM, "CarTV+")
+                    .build()
+            )
+            s.setPlaybackState(
+                PlaybackState.Builder()
+                    .setActions(SUPPORTED_ACTIONS)
+                    .setState(PlaybackState.STATE_STOPPED, 0L, 0f)
+                    .build()
+            )
+        }
     }
 
     /** À appeler depuis dispatchKeyEvent. Les flèches et OK restent gérés par Android. */
@@ -179,42 +183,46 @@ object CarKeys {
 
     private fun activate() {
         val s = ensureSession(appRef) ?: return
-        s.isActive = true
-        if (lastTitle != null) {
-            pushPlaybackState(s, isPlaying = lastIsPlaying, isBuffering = false)
+        runCatching {
+            s.isActive = true
+            if (lastTitle != null) {
+                pushPlaybackState(s, isPlaying = lastIsPlaying, isBuffering = false)
+            }
         }
     }
 
     private fun ensureSession(app: Application?): MediaSession? {
         session?.let { return it }
         val ctx = app?.applicationContext ?: return null
-        return MediaSession(ctx, SESSION_TAG).also { created ->
-            created.setCallback(object : MediaSession.Callback() {
-                override fun onSkipToNext() = press(CarCommand.NEXT)
-                override fun onSkipToPrevious() = press(CarCommand.PREVIOUS)
-                override fun onFastForward() = press(CarCommand.NEXT)
-                override fun onRewind() = press(CarCommand.PREVIOUS)
-                override fun onPlay() = press(CarCommand.PLAY)
-                override fun onPause() = press(CarCommand.PAUSE)
-                override fun onStop() = press(CarCommand.PAUSE)
-                override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
-                    val event = IntentCompat.getParcelableExtra(
-                        mediaButtonIntent,
-                        Intent.EXTRA_KEY_EVENT,
-                        KeyEvent::class.java
-                    ) ?: return false
-                    return onKey(event)
-                }
-            }, handler)
-            created.setPlaybackState(
-                PlaybackState.Builder()
-                    .setActions(SUPPORTED_ACTIONS)
-                    .setState(PlaybackState.STATE_PAUSED, 0L, 1f)
-                    .build()
-            )
-            created.isActive = true
-            session = created
-        }
+        return runCatching {
+            MediaSession(ctx, SESSION_TAG).also { created ->
+                created.setCallback(object : MediaSession.Callback() {
+                    override fun onSkipToNext() = press(CarCommand.NEXT)
+                    override fun onSkipToPrevious() = press(CarCommand.PREVIOUS)
+                    override fun onFastForward() = press(CarCommand.NEXT)
+                    override fun onRewind() = press(CarCommand.PREVIOUS)
+                    override fun onPlay() = press(CarCommand.PLAY)
+                    override fun onPause() = press(CarCommand.PAUSE)
+                    override fun onStop() = press(CarCommand.PAUSE)
+                    override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+                        val event = IntentCompat.getParcelableExtra(
+                            mediaButtonIntent,
+                            Intent.EXTRA_KEY_EVENT,
+                            KeyEvent::class.java
+                        ) ?: return false
+                        return onKey(event)
+                    }
+                }, handler)
+                created.setPlaybackState(
+                    PlaybackState.Builder()
+                        .setActions(SUPPORTED_ACTIONS)
+                        .setState(PlaybackState.STATE_PAUSED, 0L, 1f)
+                        .build()
+                )
+                created.isActive = true
+                session = created
+            }
+        }.getOrNull()
     }
 
     private fun pushPlaybackState(s: MediaSession, isPlaying: Boolean, isBuffering: Boolean) {
@@ -224,12 +232,14 @@ object CarKeys {
             else -> PlaybackState.STATE_PAUSED
         }
         val speed = if (isPlaying) 1f else 0f
-        s.setPlaybackState(
-            PlaybackState.Builder()
-                .setActions(SUPPORTED_ACTIONS)
-                .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, speed)
-                .build()
-        )
+        runCatching {
+            s.setPlaybackState(
+                PlaybackState.Builder()
+                    .setActions(SUPPORTED_ACTIONS)
+                    .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, speed)
+                    .build()
+            )
+        }
     }
 
     private fun press(command: CarCommand) {
@@ -263,32 +273,50 @@ object CarKeys {
     }
 
     private fun run(command: CarCommand) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { run(command) }
+            return
+        }
         val activity = current.get() ?: return
-        if ((activity as? CarCommandTarget)?.onCarCommand(command) == true) return
+        if (activity.isFinishing || activity.isDestroyed) return
+        val handled = runCatching {
+            (activity as? CarCommandTarget)?.onCarCommand(command) == true
+        }.getOrDefault(false)
+        if (handled) return
         when (command) {
             CarCommand.NEXT -> moveFocus(activity, forward = true)
             CarCommand.PREVIOUS -> moveFocus(activity, forward = false)
             CarCommand.SELECT, CarCommand.PLAY, CarCommand.PAUSE ->
                 send(activity, KeyEvent.KEYCODE_DPAD_CENTER)
-            CarCommand.BACK -> @Suppress("DEPRECATION") activity.onBackPressed()
+            CarCommand.BACK -> runCatching {
+                @Suppress("DEPRECATION") activity.onBackPressed()
+            }
         }
     }
 
     private fun moveFocus(activity: Activity, forward: Boolean) {
-        val decor = activity.window.decorView
-        if (decor.isInTouchMode) decor.requestFocusFromTouch()
-        if (activity.currentFocus == null) decor.findViewById<View>(android.R.id.content)?.requestFocus()
+        runCatching {
+            val decor = activity.window?.decorView ?: return
+            if (!decor.isAttachedToWindow) return
+            if (decor.isInTouchMode) decor.requestFocusFromTouch()
+            if (activity.currentFocus == null) {
+                decor.findViewById<View>(android.R.id.content)?.requestFocus()
+            }
 
-        val meta = if (forward) 0 else KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
-        if (!send(activity, KeyEvent.KEYCODE_TAB, meta)) {
-            val direction = if (forward) View.FOCUS_FORWARD else View.FOCUS_BACKWARD
-            activity.currentFocus?.focusSearch(direction)?.requestFocus()
+            val meta = if (forward) 0 else KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+            if (!send(activity, KeyEvent.KEYCODE_TAB, meta)) {
+                val direction = if (forward) View.FOCUS_FORWARD else View.FOCUS_BACKWARD
+                activity.currentFocus?.focusSearch(direction)?.requestFocus()
+            }
         }
     }
 
     private fun send(activity: Activity, keyCode: Int, meta: Int = 0): Boolean {
-        val down = activity.dispatchKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
-        val up = activity.dispatchKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, keyCode, 0, meta))
-        return down || up
+        return runCatching {
+            if (activity.isFinishing || activity.isDestroyed) return false
+            val down = activity.dispatchKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
+            val up = activity.dispatchKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, keyCode, 0, meta))
+            down || up
+        }.getOrDefault(false)
     }
 }

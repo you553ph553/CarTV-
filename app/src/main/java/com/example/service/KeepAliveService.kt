@@ -67,41 +67,47 @@ class KeepAliveService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        val notification: Notification = builder
-            .setContentTitle(getString(R.string.iptv_app_name))
-            .setContentText(channelTitle)
-            .setSmallIcon(R.mipmap.iptv_ic_launcher)
-            .setOngoing(true)
-            .setContentIntent(pendingIntent)
-            .addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.ic_media_previous,
-                    getString(R.string.prev_channel),
-                    prevPending
-                ).build()
-            )
-            .addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.ic_media_play,
-                    "Lecture / Pause",
-                    playPausePending
-                ).build()
-            )
-            .addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.ic_media_next,
-                    getString(R.string.next_channel),
-                    nextPending
-                ).build()
-            )
-            .setStyle(
-                Notification.MediaStyle()
-                    .setMediaSession(CarKeys.sessionToken)
-                    .setShowActionsInCompactView(0, 1, 2)
-            )
-            .build()
+        val notification: Notification? = runCatching {
+            val style = Notification.MediaStyle()
+                .setShowActionsInCompactView(0, 1, 2)
+            CarKeys.sessionToken?.let { style.setMediaSession(it) }
+            builder
+                .setContentTitle(getString(R.string.iptv_app_name))
+                .setContentText(channelTitle)
+                .setSmallIcon(R.drawable.ic_stat_cartv)
+                .setOngoing(true)
+                .setContentIntent(pendingIntent)
+                .addAction(
+                    Notification.Action.Builder(
+                        android.R.drawable.ic_media_previous,
+                        getString(R.string.prev_channel),
+                        prevPending
+                    ).build()
+                )
+                .addAction(
+                    Notification.Action.Builder(
+                        android.R.drawable.ic_media_play,
+                        "Lecture / Pause",
+                        playPausePending
+                    ).build()
+                )
+                .addAction(
+                    Notification.Action.Builder(
+                        android.R.drawable.ic_media_next,
+                        getString(R.string.next_channel),
+                        nextPending
+                    ).build()
+                )
+                .setStyle(style)
+                .build()
+        }.getOrNull()
 
-        runCatching {
+        if (notification == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val started = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     NOTIFICATION_ID,
@@ -111,8 +117,11 @@ class KeepAliveService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-        }.onFailure {
+        }.isSuccess
+
+        if (!started) {
             stopSelf()
+            return START_NOT_STICKY
         }
 
         acquireWakeLock()
@@ -138,13 +147,15 @@ class KeepAliveService : Service() {
     }
 
     private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LiveIPTV::MediaWakeLock")
-            .apply {
-                setReferenceCounted(false)
-                acquire(4 * 60 * 60 * 1000L)
-            }
+        runCatching {
+            if (wakeLock?.isHeld == true) return
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CarTV::MediaWakeLock")
+                .apply {
+                    setReferenceCounted(false)
+                    acquire(4 * 60 * 60 * 1000L)
+                }
+        }
     }
 
     private fun releaseWakeLock() {

@@ -613,12 +613,12 @@ fun PlayerScreen(
                 val isAuthError = httpCode == 401 || httpCode == 403
                 val isSnrt = activeCh != null && SnrtChannels.isSnrtStreamUrl(activeCh.streamUrl)
 
-                if (isSnrt && isAuthError && snrtTokenRetryCount < 2) {
+                if (isSnrt && isAuthError && snrtTokenRetryCount < 2 && activeCh != null) {
                     snrtTokenRetryCount++
                     SnrtChannels.logW(
-                        "[STEP 3/3] HTTP $httpCode on ${activeCh?.name} — invalidating token and retrying ($snrtTokenRetryCount/2)"
+                        "[STEP 3/3] HTTP $httpCode on ${activeCh.name} — invalidating token and retrying ($snrtTokenRetryCount/2)"
                     )
-                    SnrtChannels.invalidateToken(activeCh!!.streamUrl)
+                    SnrtChannels.invalidateToken(activeCh.streamUrl)
                     forceSnrtTokenRefresh = true
                     retryCounter++
                     return
@@ -626,8 +626,8 @@ fun PlayerScreen(
 
                 if (reconnectCount < 3) {
                     reconnectCount++
-                    if (isSnrt && isAuthError) {
-                        SnrtChannels.invalidateToken(activeCh!!.streamUrl)
+                    if (isSnrt && isAuthError && activeCh != null) {
+                        SnrtChannels.invalidateToken(activeCh.streamUrl)
                         forceSnrtTokenRefresh = true
                         retryCounter++
                     } else {
@@ -639,11 +639,11 @@ fun PlayerScreen(
                     infoBannerOverride = null
                     playbackError = when {
                         isSnrt && (httpCode == 401 || httpCode == 403) ->
-                            "Accès refusé par le serveur SNRT (HTTP $httpCode). Le jeton est peut-être expiré ou refusé depuis ce réseau."
+                            "Accès temporairement refusé. Réessayez dans un instant."
                         httpCode != null ->
-                            "Erreur serveur HTTP $httpCode (${error.errorCodeName})"
+                            "Chaîne temporairement indisponible ($httpCode)"
                         else ->
-                            error.localizedMessage ?: "Lecture impossible : ${error.errorCodeName}"
+                            "Lecture impossible pour le moment."
                     }
                 }
             }
@@ -1045,10 +1045,11 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.focusGroup()
                 ) {
-                    val ch = currentChannel!!
+                    val ch = currentChannel ?: return@Row
+                    val selectedQh = selectedQualityHeight
                     val qualityLabel = when {
-                        selectedQualityHeight != null ->
-                            VideoQualityHelper.formatShortBadge(selectedQualityHeight!!)
+                        selectedQh != null ->
+                            VideoQualityHelper.formatShortBadge(selectedQh)
                         currentVideoHeight > 0 ->
                             VideoQualityHelper.formatShortBadge(currentVideoHeight)
                         else -> stringResource(R.string.player_quality_button)
@@ -1398,7 +1399,7 @@ private fun LeanbackPlayerChannelGridOverlay(
                         if (isSearchFocused) Color.White else Color(0xFF334155)
                     ),
                     modifier = Modifier
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                         .focusRequester(topSearchFocus)
                         .focusProperties { down = firstChipFocus }
                         .onFocusChanged { isSearchFocused = it.isFocused }

@@ -58,7 +58,7 @@ class VenoliePlayerViewModel : ViewModel() {
         add(
             VenolieChannelItem(
                 id = "venolie_al_aoula",
-                name = "Al Aoula (Venolie)",
+                name = "Al Aoula",
                 pageUrl = VenolieStreamExtractor.PAGE_URL_HTTP,
                 easyBroadcastId = VenolieStreamExtractor.DEFAULT_STREAM_ID,
                 fallbackWebViewUrl = VenolieStreamExtractor.DEFAULT_IFRAME_URL
@@ -131,7 +131,7 @@ class VenoliePlayerViewModel : ViewModel() {
         }
     }
 
-    fun switchToWebViewFallback(reason: String = "Mode WebView activé") {
+    fun switchToWebViewFallback(reason: String = "Mode secours") {
         cancelJobs()
         val ch = channels[_currentIndex.value]
         triedWebViewFallback = true
@@ -172,11 +172,11 @@ class VenoliePlayerViewModel : ViewModel() {
                     channelIndex = _currentIndex.value,
                     totalChannels = channels.size,
                     resizeModeFit = _resizeModeFit.value,
-                    sourceNote = "Extrait depuis venolie.com"
+                    sourceNote = null
                 )
             }.onFailure { err ->
                 VenolieStreamExtractor.logE("[PROBE] Failed to resolve discovered URL: ${err.message}")
-                fallbackToDirectOrWebView(ch, "Résolution du jeton impossible (${err.message})")
+                fallbackToDirectOrWebView(ch, "")
             }
         }
     }
@@ -194,10 +194,10 @@ class VenoliePlayerViewModel : ViewModel() {
         }
 
         if (!triedWebViewFallback) {
-            switchToWebViewFallback("Bascule WebView après erreur HTTP $httpCode")
+            switchToWebViewFallback("Mode secours")
         } else {
             _uiState.value = VenoliePlayerUiState.Error(
-                message = "Flux indisponible, réessayer (HTTP $httpCode)",
+                message = "Chaîne temporairement indisponible",
                 channelName = ch.name,
                 canTryWebView = false
             )
@@ -211,10 +211,10 @@ class VenoliePlayerViewModel : ViewModel() {
             hasRetriedOnHttpError = true
             loadChannel(index = _currentIndex.value, forceRefresh = true, resetRetryFlags = false)
         } else if (!triedWebViewFallback) {
-            switchToWebViewFallback("Bascule WebView suite à une erreur de lecture")
+            switchToWebViewFallback("Mode secours")
         } else {
             _uiState.value = VenoliePlayerUiState.Error(
-                message = "Flux indisponible, réessayer",
+                message = "Chaîne temporairement indisponible",
                 channelName = ch.name,
                 canTryWebView = false
             )
@@ -263,7 +263,7 @@ class VenoliePlayerViewModel : ViewModel() {
                 }.onFailure { err ->
                     VenolieStreamExtractor.logE("[RESOLVE] Direct SNRT failed for ${ch.name}: ${err.message}")
                     if (!triedWebViewFallback) {
-                        switchToWebViewFallback("Lecteur WebView de secours")
+                        switchToWebViewFallback("Mode secours")
                     } else {
                         _uiState.value = VenoliePlayerUiState.Error(
                             message = "Flux indisponible, réessayer",
@@ -284,7 +284,7 @@ class VenoliePlayerViewModel : ViewModel() {
                         sourcePageUrl = extracted.finalPageUrl,
                         playerLibrary = extracted.playerLibrary,
                         refererHint = extracted.referer,
-                        sourceNote = "Extrait directement (${extracted.playerLibrary})"
+                        sourceNote = ""
                     )
                 }
 
@@ -295,14 +295,14 @@ class VenoliePlayerViewModel : ViewModel() {
                         sourcePageUrl = extracted.finalPageUrl,
                         playerLibrary = extracted.playerLibrary,
                         refererHint = null,
-                        sourceNote = "Extrait depuis iframe (${extracted.playerLibrary})"
+                        sourceNote = ""
                     )
                 }
 
                 is HttpExtractionResult.ChallengeDetected -> {
                     // Launch invisible WebView probe to solve the JS challenge and grab the real iframe/m3u8
                     _uiState.value = VenoliePlayerUiState.Loading(
-                        statusText = "Vérification de la page source…",
+                        statusText = "",
                         channelName = ch.name,
                         hiddenProbeUrl = extracted.finalPageUrl
                     )
@@ -312,14 +312,14 @@ class VenoliePlayerViewModel : ViewModel() {
                             VenolieStreamExtractor.logW(
                                 "[PROBE] Hidden probe timed out after 10s — falling back to verified EasyBroadcast iframe"
                             )
-                            fallbackToDirectOrWebView(ch, "Source directe EasyBroadcast (après défi JS)")
+                            fallbackToDirectOrWebView(ch, "")
                         }
                     }
                 }
 
                 is HttpExtractionResult.Failed -> {
                     VenolieStreamExtractor.logW("[EXTRACT] HTTP failed (${extracted.reason}) — using verified EasyBroadcast source")
-                    fallbackToDirectOrWebView(ch, "Source directe EasyBroadcast")
+                    fallbackToDirectOrWebView(ch, "")
                 }
             }
         }
@@ -348,11 +348,11 @@ class VenoliePlayerViewModel : ViewModel() {
                 channelIndex = _currentIndex.value,
                 totalChannels = channels.size,
                 resizeModeFit = _resizeModeFit.value,
-                sourceNote = sourceNote
+                sourceNote = sourceNote.ifBlank { null }
             )
         }.onFailure { err ->
             VenolieStreamExtractor.logE("[RESOLVE] Failed: ${err.message}")
-            fallbackToDirectOrWebView(ch, "Impossible de résoudre le flux (${err.message})")
+            fallbackToDirectOrWebView(ch, "")
         }
     }
 
@@ -370,12 +370,12 @@ class VenoliePlayerViewModel : ViewModel() {
                 channelIndex = _currentIndex.value,
                 totalChannels = channels.size,
                 resizeModeFit = _resizeModeFit.value,
-                sourceNote = note
+                sourceNote = note.ifBlank { null }
             )
         }.onFailure { err ->
             VenolieStreamExtractor.logE("[FALLBACK] Direct EasyBroadcast resolution failed: ${err.message}")
             if (!triedWebViewFallback) {
-                switchToWebViewFallback("Mode WebView de secours")
+                switchToWebViewFallback("Mode secours")
             } else {
                 _uiState.value = VenoliePlayerUiState.Error(
                     message = "Flux indisponible, réessayer",

@@ -476,23 +476,11 @@ fun VenoliePlayerScreen(
                         .fillMaxSize()
                         .background(Color.Black)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        CircularProgressIndicator(color = LiveEmerald, strokeWidth = 3.dp)
-                        Text(
-                            text = state.channelName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Text(
-                            text = state.statusText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.72f)
-                        )
-                    }
+                    CircularProgressIndicator(
+                        color = LiveEmerald,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(44.dp)
+                    )
                 }
             }
 

@@ -674,9 +674,6 @@ fun PlayerScreen(
                         "[STEP 3/3] HTTP $httpCode on ${activeCh?.name} — invalidating token and retrying ($snrtTokenRetryCount/2)"
                     )
                     SnrtChannels.invalidateToken(activeCh!!.streamUrl)
-                    infoBannerOverride = "Renouvellement du jeton SNRT…" to activeCh.name
-                    showZapHud = true
-                    zapHudTick++
                     forceSnrtTokenRefresh = true
                     retryCounter++
                     return
@@ -684,9 +681,6 @@ fun PlayerScreen(
 
                 if (reconnectCount < 3) {
                     reconnectCount++
-                    infoBannerOverride = "Reconnexion… ($reconnectCount/3)" to activeCh?.name
-                    showZapHud = true
-                    zapHudTick++
                     if (isSnrt && isAuthError) {
                         SnrtChannels.invalidateToken(activeCh!!.streamUrl)
                         forceSnrtTokenRefresh = true
@@ -1299,45 +1293,19 @@ fun PlayerScreen(
             }
         }
 
-        // SNRT secure token resolution loading overlay
+        // Loading circle only (no message) while resolving SNRT stream token
         if (isResolvingSnrtToken && playbackError == null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0x99000000))
                     .testTag("player_snrt_loading"),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xEE131722),
-                    border = BorderStroke(1.dp, Color(0x44FFFFFF))
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            color = BroadcastBlue,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Column {
-                            Text(
-                                text = currentChannel?.name ?: "SNRT",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Connexion au flux direct…",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFB8C0CC)
-                            )
-                        }
-                    }
-                }
+                CircularProgressIndicator(
+                    color = BroadcastBlue,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(44.dp)
+                )
             }
         }
 

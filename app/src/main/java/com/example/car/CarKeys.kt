@@ -26,7 +26,7 @@ interface CarCommandTarget {
 
 /**
  * Simule un lecteur de pistes musicales via une MediaSession Android afin que
- * les boutons du volant / autoradio / Bluetooth pilotent LiveIPTV :
+ * les boutons du volant / autoradio / Bluetooth pilotent CarTV+ :
  *  - Piste suivante / précédente (⏭ / ⏮) : chaîne suivante / précédente
  *  - Lecture / Pause (⏯) : lecture / pause immédiat dans le lecteur
  *    (et valider / 2× retour dans les menus)
@@ -113,8 +113,8 @@ object CarKeys {
         val s = ensureSession(appRef) ?: return
         val metadata = MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, group?.takeIf { it.isNotBlank() } ?: "LiveIPTV")
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, "LiveIPTV")
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, group?.takeIf { it.isNotBlank() } ?: "CarTV+")
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, "CarTV+")
             .putLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER, lastTrackNumber)
             .putLong(MediaMetadata.METADATA_KEY_NUM_TRACKS, lastTotalTracks)
             .putLong(MediaMetadata.METADATA_KEY_DURATION, -1L)
@@ -139,9 +139,9 @@ object CarKeys {
         val s = session ?: return
         s.setMetadata(
             MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, "LiveIPTV")
+                .putString(MediaMetadata.METADATA_KEY_TITLE, "CarTV+")
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, "Sélectionnez une chaîne")
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, "LiveIPTV")
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, "CarTV+")
                 .build()
         )
         s.setPlaybackState(

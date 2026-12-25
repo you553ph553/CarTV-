@@ -1,5 +1,5 @@
 {
-  "name": "LiveIPTV",
+  "name": "CarTV+",
   "description": "Lecteur IPTV Material You compatible Android Auto, pilotable au tactile et avec les boutons piste suivante/précédente du volant.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

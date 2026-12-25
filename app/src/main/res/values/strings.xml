@@ -1,10 +1,10 @@
 <resources>
-    <string name="app_name">LiveIPTV</string>
-    <string name="iptv_app_name">LiveIPTV</string>
+    <string name="app_name">CarTV+</string>
+    <string name="iptv_app_name">CarTV+</string>
     <string name="chooser_title">Choisir une application</string>
     <string name="chooser_browser">AABrowser</string>
     <string name="chooser_browser_desc">Navigateur web optimisé voiture</string>
-    <string name="chooser_iptv">LiveIPTV</string>
+    <string name="chooser_iptv">CarTV+</string>
     <string name="chooser_iptv_desc">Chaînes en direct, SNRT &amp; playlists M3U</string>
     <string name="chooser_hint">Tactile ou volant : ⏭/⏮ naviguer · ⏯ valider · 2× ⏯ retour</string>
     <string name="chooser_last_button">Dernier bouton reçu : %1$s</string>

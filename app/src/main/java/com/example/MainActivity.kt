@@ -3,6 +3,8 @@ package com.example
 import com.example.R
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,7 +14,10 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,12 +31,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -75,28 +84,33 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
 
     override fun isPlayerActive(): Boolean = activeKeyEventHandler != null
 
-    /** Dans le lecteur : suivant/précédent changent de chaîne, lecture/pause répond immédiatement. */
+    /** Dans le lecteur : suivant/précédent changent de chaîne, lecture/pause répond immédiatement.
+     *  Dans les menus : les commandes autoradio/volant déplacent et valident le focus Compose. */
     override fun onCarCommand(command: CarCommand): Boolean {
         if (command == CarCommand.BACK) {
             onBackPressedDispatcher.onBackPressed()
             return true
         }
-        val handler = activeKeyEventHandler ?: return false
-        val code = when (command) {
-            CarCommand.NEXT -> KeyEvent.KEYCODE_CHANNEL_UP
-            CarCommand.PREVIOUS -> KeyEvent.KEYCODE_CHANNEL_DOWN
-            CarCommand.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
-            CarCommand.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
-            else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        val handler = activeKeyEventHandler
+        if (handler != null) {
+            val code = when (command) {
+                CarCommand.NEXT -> KeyEvent.KEYCODE_CHANNEL_UP
+                CarCommand.PREVIOUS -> KeyEvent.KEYCODE_CHANNEL_DOWN
+                CarCommand.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+                CarCommand.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
+                else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            }
+            val handled = handler(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            if (handled) handler(KeyEvent(KeyEvent.ACTION_UP, code))
+            return handled
         }
-        val handled = handler(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        if (handled) handler(KeyEvent(KeyEvent.ACTION_UP, code))
-        return handled
+        return activeMenuCommandHandler?.invoke(command) ?: false
     }
 
     private var isInPipState by mutableStateOf(false)
     private var pipLeaveTrigger by mutableIntStateOf(0)
     private var activeKeyEventHandler: ((KeyEvent) -> Boolean)? = null
+    private var activeMenuCommandHandler: ((CarCommand) -> Boolean)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -109,6 +123,7 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
                     isInPipMode = isInPipState,
                     pipLeaveTrigger = pipLeaveTrigger,
                     onRegisterKeyHandler = { handler -> activeKeyEventHandler = handler },
+                    onRegisterMenuCommandHandler = { handler -> activeMenuCommandHandler = handler },
                     viewModel = sharedViewModel
                 )
             }
@@ -118,8 +133,22 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (CarKeys.onKey(event)) return true
         val handler = activeKeyEventHandler
-        if (handler != null && handler(event)) {
-            return true
+        if (handler != null) {
+            if (handler(event)) return true
+        } else {
+            val menuCommand = when (event.keyCode) {
+                KeyEvent.KEYCODE_CHANNEL_UP -> CarCommand.NEXT
+                KeyEvent.KEYCODE_CHANNEL_DOWN -> CarCommand.PREVIOUS
+                else -> null
+            }
+            if (menuCommand != null) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    if (!onCarCommand(menuCommand)) {
+                        CarKeys.dispatchExternalCommand(menuCommand)
+                    }
+                }
+                return true
+            }
         }
         return super.dispatchKeyEvent(event)
     }
@@ -143,6 +172,7 @@ private fun LiveIptvNavHost(
     isInPipMode: Boolean,
     pipLeaveTrigger: Int,
     onRegisterKeyHandler: (((KeyEvent) -> Boolean)?) -> Unit,
+    onRegisterMenuCommandHandler: (((CarCommand) -> Boolean)?) -> Unit,
     viewModel: IptvViewModel = viewModel()
 ) {
     val startupTarget by viewModel.startupTarget.collectAsStateWithLifecycle()
@@ -192,9 +222,60 @@ private fun LiveIptvNavHost(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val focusManager = LocalFocusManager.current
+    val hostView = LocalView.current
+
     DisposableEffect(screenKeyHandler) {
         onRegisterKeyHandler(screenKeyHandler)
         onDispose { onRegisterKeyHandler(null) }
+    }
+
+    DisposableEffect(focusManager, hostView) {
+        onRegisterMenuCommandHandler { command ->
+            when (command) {
+                CarCommand.NEXT -> {
+                    focusManager.moveFocus(FocusDirection.Next) ||
+                        focusManager.moveFocus(FocusDirection.Down) ||
+                        focusManager.moveFocus(FocusDirection.Right)
+                }
+                CarCommand.PREVIOUS -> {
+                    focusManager.moveFocus(FocusDirection.Previous) ||
+                        focusManager.moveFocus(FocusDirection.Up) ||
+                        focusManager.moveFocus(FocusDirection.Left)
+                }
+                CarCommand.SELECT, CarCommand.PLAY, CarCommand.PAUSE -> {
+                    val down = KeyEvent(
+                        0L,
+                        0L,
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_DPAD_CENTER,
+                        0,
+                        0,
+                        KeyCharacterMap.VIRTUAL_KEYBOARD,
+                        0,
+                        0,
+                        InputDevice.SOURCE_DPAD
+                    )
+                    val up = KeyEvent(
+                        0L,
+                        0L,
+                        KeyEvent.ACTION_UP,
+                        KeyEvent.KEYCODE_DPAD_CENTER,
+                        0,
+                        0,
+                        KeyCharacterMap.VIRTUAL_KEYBOARD,
+                        0,
+                        0,
+                        InputDevice.SOURCE_DPAD
+                    )
+                    val d = hostView.dispatchKeyEvent(down)
+                    val u = hostView.dispatchKeyEvent(up)
+                    d || u
+                }
+                CarCommand.BACK -> false
+            }
+        }
+        onDispose { onRegisterMenuCommandHandler(null) }
     }
 
     fun navigateTopTab(route: Any) {
@@ -654,11 +735,13 @@ private fun SplashBannerScreen() {
             .testTag("splash_screen")
     ) {
         Image(
-            painter = painterResource(R.drawable.img_splash_hd),
+            painter = painterResource(R.drawable.ic_liveiptv_hd_foreground),
             contentDescription = stringResource(R.string.iptv_app_name),
             contentScale = ContentScale.Fit,
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth(0.55f)
+                .widthIn(max = 280.dp)
+                .aspectRatio(1f)
                 .testTag("splash_banner_image")
         )
     }

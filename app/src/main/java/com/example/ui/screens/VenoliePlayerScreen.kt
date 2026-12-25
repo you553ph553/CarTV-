@@ -266,16 +266,18 @@ fun VenoliePlayerScreen(
         }
     }
 
-    LaunchedEffect(uiState) {
+    val venolieQueueNames = remember(viewModel.channels) { viewModel.channels.map { it.name } }
+    LaunchedEffect(uiState, venolieQueueNames) {
         when (val s = uiState) {
             is VenoliePlayerUiState.NativeReady -> {
                 CarKeys.updateNowPlaying(
                     title = s.channelName,
-                    group = "SNRT",
+                    group = "Maroc",
                     index = s.channelIndex,
                     total = s.totalChannels,
                     isPlaying = exoPlayer.playWhenReady,
-                    isBuffering = isBuffering
+                    isBuffering = isBuffering,
+                    queueNames = venolieQueueNames
                 )
             }
             is VenoliePlayerUiState.WebViewFallback -> {
@@ -285,7 +287,8 @@ fun VenoliePlayerScreen(
                     index = s.channelIndex,
                     total = s.totalChannels,
                     isPlaying = true,
-                    isBuffering = false
+                    isBuffering = false,
+                    queueNames = venolieQueueNames
                 )
             }
             else -> Unit

@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.aabrowserliveiptv.kzmpqx"
     minSdk = 24
     targetSdk = 37
-    versionCode = 14
-    versionName = "3.5.3"
+    versionCode = 15
+    versionName = "3.5.4"
     buildConfigField("String", "GITHUB_REPO", "\"you553ph553/CarTV-\"")
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
 

@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -99,15 +100,22 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
                 else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             }
             val handled = handler(KeyEvent(KeyEvent.ACTION_DOWN, code))
-            if (handled) handler(KeyEvent(KeyEvent.ACTION_UP, code))
-            return handled
+            if (handled) {
+                handler(KeyEvent(KeyEvent.ACTION_UP, code))
+                return true
+            }
         }
         return activeMenuCommandHandler?.invoke(command) ?: false
+    }
+
+    override fun onCarSelectQueueItem(queueId: Long): Boolean {
+        return activeQueueSelectHandler?.invoke(queueId) ?: false
     }
 
     private var isInPipState by mutableStateOf(false)
     private var activeKeyEventHandler: ((KeyEvent) -> Boolean)? = null
     private var activeMenuCommandHandler: ((CarCommand) -> Boolean)? = null
+    private var activeQueueSelectHandler: ((Long) -> Boolean)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -120,10 +128,16 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
                     isInPipMode = isInPipState,
                     onRegisterKeyHandler = { handler -> activeKeyEventHandler = handler },
                     onRegisterMenuCommandHandler = { handler -> activeMenuCommandHandler = handler },
+                    onRegisterQueueSelectHandler = { handler -> activeQueueSelectHandler = handler },
                     viewModel = sharedViewModel
                 )
             }
         }
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (CarKeys.onGenericMotionEvent(event)) return true
+        return super.onGenericMotionEvent(event)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -163,6 +177,7 @@ private fun LiveIptvNavHost(
     isInPipMode: Boolean,
     onRegisterKeyHandler: (((KeyEvent) -> Boolean)?) -> Unit,
     onRegisterMenuCommandHandler: (((CarCommand) -> Boolean)?) -> Unit,
+    onRegisterQueueSelectHandler: (((Long) -> Boolean)?) -> Unit = {},
     viewModel: IptvViewModel = viewModel()
 ) {
     val startupTarget by viewModel.startupTarget.collectAsStateWithLifecycle()
@@ -198,6 +213,7 @@ private fun LiveIptvNavHost(
     val availableUpdateTag = (globalUpdateState as? UpdateUiState.Available)?.release?.tagName
     val latestUpdateState = androidx.compose.runtime.rememberUpdatedState(globalUpdateState)
     var screenKeyHandler by remember { mutableStateOf<((KeyEvent) -> Boolean)?>(null) }
+    var screenQueueSelectHandler by remember { mutableStateOf<((Long) -> Boolean)?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -218,6 +234,11 @@ private fun LiveIptvNavHost(
     DisposableEffect(screenKeyHandler) {
         onRegisterKeyHandler(screenKeyHandler)
         onDispose { onRegisterKeyHandler(null) }
+    }
+
+    DisposableEffect(screenQueueSelectHandler) {
+        onRegisterQueueSelectHandler(screenQueueSelectHandler)
+        onDispose { onRegisterQueueSelectHandler(null) }
     }
 
     DisposableEffect(focusManager, hostView) {
@@ -599,6 +620,7 @@ private fun LiveIptvNavHost(
                     onClearFeedback = viewModel::clearFeedback,
                     isInPipMode = isInPipMode,
                     onRegisterKeyHandler = { handler -> screenKeyHandler = handler },
+                    onRegisterQueueSelectHandler = { handler -> screenQueueSelectHandler = handler },
                     onMarkWatched = viewModel::markChannelWatched,
                     onToggleFavorite = viewModel::toggleFavorite,
                     onBack = {

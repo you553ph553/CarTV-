@@ -185,6 +185,7 @@ fun PlayerScreen(
     onClearFeedback: () -> Unit,
     isInPipMode: Boolean,
     onRegisterKeyHandler: (((KeyEvent) -> Boolean)?) -> Unit,
+    onRegisterQueueSelectHandler: (((Long) -> Boolean)?) -> Unit = {},
     onMarkWatched: (Long) -> Unit,
     onToggleFavorite: (ChannelEntity) -> Unit,
     onBack: () -> Unit
@@ -507,18 +508,31 @@ fun PlayerScreen(
         false
     }
 
+    val channelNames = remember(channels) { channels.map { it.name } }
+    val latestQueueSelect by rememberUpdatedState<(Long) -> Boolean> { queueId ->
+        val idx = queueId.toInt()
+        if (idx in channels.indices) {
+            goToIndex(idx)
+            true
+        } else {
+            false
+        }
+    }
+
     DisposableEffect(Unit) {
         onRegisterKeyHandler { event -> latestHandler(event) }
+        onRegisterQueueSelectHandler { id -> latestQueueSelect(id) }
         onDispose {
             onRegisterKeyHandler(null)
+            onRegisterQueueSelectHandler(null)
             if (!KeepAliveService.isBgAudioActive && !isInPipMode) {
                 CarKeys.clearNowPlaying()
             }
         }
     }
 
-    // Mirror active channel as a simulated music track for steering-wheel / Bluetooth / car head unit.
-    LaunchedEffect(currentChannel?.id, currentIndex, channels.size) {
+    // Mirror active channel as a simulated music track for Škoda MaxiDOT / Swing 3 / steering-wheel.
+    LaunchedEffect(currentChannel?.id, currentIndex, channelNames) {
         val ch = currentChannel ?: return@LaunchedEffect
         CarKeys.updateNowPlaying(
             title = ch.name,
@@ -526,7 +540,8 @@ fun PlayerScreen(
             index = currentIndex,
             total = channels.size,
             isPlaying = exoPlayer.playWhenReady,
-            isBuffering = exoPlayer.playbackState == Player.STATE_BUFFERING
+            isBuffering = exoPlayer.playbackState == Player.STATE_BUFFERING,
+            queueNames = channelNames
         )
     }
 
@@ -554,6 +569,11 @@ fun PlayerScreen(
         }
     }
 
+    val latestChannelForMetadata by rememberUpdatedState(currentChannel)
+    val latestIndexForMetadata by rememberUpdatedState(currentIndex)
+    val latestNamesForMetadata by rememberUpdatedState(channelNames)
+    val latestTotalForMetadata by rememberUpdatedState(channels.size)
+
     DisposableEffect(exoPlayer, settings.bgAudioEnabled, settings.autoPlayNextOnError) {
         val syncTracks: (Tracks) -> Unit = { tracks ->
             val extracted = VideoQualityHelper.extractQualities(tracks)
@@ -578,11 +598,23 @@ fun PlayerScreen(
                     playbackError = null
                     infoBannerOverride = null
                     reconnectCount = 0
+                    latestChannelForMetadata?.let { ch ->
+                        CarKeys.updateNowPlaying(
+                            title = ch.name,
+                            group = ch.groupTitle,
+                            index = latestIndexForMetadata,
+                            total = latestTotalForMetadata,
+                            isPlaying = exoPlayer.playWhenReady,
+                            isBuffering = false,
+                            queueNames = latestNamesForMetadata
+                        )
+                    }
+                } else {
+                    CarKeys.updatePlaybackState(
+                        isPlaying = exoPlayer.playWhenReady && playbackState != Player.STATE_ENDED,
+                        isBuffering = playbackState == Player.STATE_BUFFERING
+                    )
                 }
-                CarKeys.updatePlaybackState(
-                    isPlaying = exoPlayer.playWhenReady && playbackState != Player.STATE_ENDED,
-                    isBuffering = playbackState == Player.STATE_BUFFERING
-                )
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {

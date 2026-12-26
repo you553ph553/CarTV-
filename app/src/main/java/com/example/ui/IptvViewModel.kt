@@ -358,13 +358,23 @@ class IptvViewModel(application: Application) : AndroidViewModel(application) {
     fun downloadAndInstallUpdate(hostContext: Context? = null) {
         val launcherCtx = hostContext ?: getApplication()
         val available = _updateState.value as? UpdateUiState.Available ?: return
-        val targetUrl = available.release.apkUrl.ifBlank {
-            available.release.releasePageUrl.ifBlank {
-                "https://github.com/${GitHubUpdateManager.DEFAULT_GITHUB_REPO}/releases"
-            }
+        val fallbackPage = available.release.releasePageUrl.ifBlank {
+            "https://github.com/${GitHubUpdateManager.DEFAULT_GITHUB_REPO}/releases"
         }
-        GitHubUpdateManager.openUrlInBrowser(launcherCtx, targetUrl)
-        _showUpdateDialog.value = false
+        val primaryUrl = available.release.apkUrl.ifBlank { fallbackPage }
+        val openedPrimary = GitHubUpdateManager.openUrlInBrowser(launcherCtx, primaryUrl)
+        val opened = openedPrimary || (
+            primaryUrl != fallbackPage && GitHubUpdateManager.openUrlInBrowser(launcherCtx, fallbackPage)
+        )
+        if (opened) {
+            _showUpdateDialog.value = false
+        } else {
+            _updateState.value = UpdateUiState.Error(
+                title = "Navigateur introuvable",
+                message = "Impossible d'ouvrir le lien de téléchargement depuis cet appareil.",
+                hint = "Ouvrez GitHub (${GitHubUpdateManager.DEFAULT_GITHUB_REPO}) sur un autre appareil ou installez un navigateur compatible."
+            )
+        }
     }
 
     fun retryInstallDownloadedApk(hostContext: Context? = null) {

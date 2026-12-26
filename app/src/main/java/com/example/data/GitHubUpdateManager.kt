@@ -607,14 +607,20 @@ object GitHubUpdateManager {
         }.getOrNull()
     }
 
-    fun openUrlInBrowser(context: Context, url: String) {
-        val safeUrl = url.trim().ifBlank { "https://github.com/$DEFAULT_GITHUB_REPO/releases" }
+    fun openUrlInBrowser(context: Context, url: String): Boolean {
+        val raw = url.trim().ifBlank { "https://github.com/$DEFAULT_GITHUB_REPO/releases" }
+        val safeUrl = if (raw.startsWith("https://", ignoreCase = true)) {
+            raw
+        } else {
+            "https://github.com/$DEFAULT_GITHUB_REPO/releases"
+        }
         val activity = findActivity(context)
         val launcherCtx = activity ?: context.applicationContext
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
             if (activity == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { launcherCtx.startActivity(intent) }
+        return runCatching { launcherCtx.startActivity(intent) }.isSuccess
     }
 
     private fun fetchFinalUrlAndBody(url: String): Pair<String, String>? {

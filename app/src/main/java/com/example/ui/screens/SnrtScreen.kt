@@ -13,12 +13,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,9 +30,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +40,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -79,6 +83,10 @@ import com.example.data.MarocBouquetBuilder
 import com.example.data.MarocBouquetEntry
 import com.example.data.SnrtChannels
 import com.example.player.LivePreviewStore
+import com.example.ui.components.CarAutoChannelRow
+import com.example.ui.components.CarAutoFloatingCircleButton
+import com.example.ui.components.CarAutoFloatingPanel
+import com.example.ui.components.CarAutoListScrollbar
 import com.example.ui.components.rememberPreviewImageRequest
 import com.example.ui.theme.LocalAppColors
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -137,268 +145,233 @@ fun SnrtScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(bgBrush)
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            Column(
+            val listState = rememberLazyListState()
+            val isWide = maxWidth >= 640.dp
+            val subtitleText = if (configSource == "remote") {
+                "En direct • $primaryCount chaînes principales"
+            } else {
+                "Liste intégrée • $primaryCount chaînes principales"
+            }
+
+            Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 1200.dp)
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .widthIn(max = 1120.dp)
+                    .align(Alignment.Center),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Header row
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("snrt_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Retour",
-                            tint = palette.textPrimary
-                        )
-                    }
-
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "Maroc",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = palette.liveEmerald.copy(alpha = if (palette.isDark) 0.18f else 0.14f)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .background(palette.liveEmerald, CircleShape)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "EN DIRECT",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.7.sp,
-                                        color = palette.liveEmerald
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = if (configSource == "remote") {
-                                "Source : configuration en ligne • $primaryCount chaînes principales"
-                            } else {
-                                "Source : liste intégrée • $primaryCount chaînes principales"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    var isRefreshFocused by remember { mutableStateOf(false) }
-                    Surface(
-                        onClick = { if (!isRefreshing) onRefreshConfig() },
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (isRefreshFocused) palette.focusBorder else palette.surfaceVariant,
-                        border = BorderStroke(
-                            if (isRefreshFocused) 2.dp else 1.dp,
-                            if (isRefreshFocused) palette.focusBorder else palette.outlineSubtle.copy(alpha = 0.7f)
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .onFocusChanged { isRefreshFocused = it.isFocused }
-                            .testTag("snrt_refresh_config_button")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                // Main floating Android Auto Maroc panel
+                CarAutoFloatingPanel(
+                    title = "Maroc",
+                    subtitle = subtitleText,
+                    onBack = onBack,
+                    backTestTag = "snrt_back_button",
+                    trailingActions = {
+                        IconButton(
+                            onClick = { if (!isRefreshing) onRefreshConfig() },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("snrt_refresh_config_button")
                         ) {
                             if (isRefreshing) {
                                 CircularProgressIndicator(
-                                    color = if (isRefreshFocused) palette.onFocusPill else palette.broadcastBlue,
+                                    color = palette.broadcastBlue,
                                     strokeWidth = 2.dp,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Recharger config",
-                                    tint = if (isRefreshFocused) palette.onFocusPill else palette.broadcastBlue,
-                                    modifier = Modifier.size(18.dp)
+                                    contentDescription = "Actualiser",
+                                    tint = palette.broadcastBlue
                                 )
                             }
-                            Text(
-                                text = "Actualiser",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isRefreshFocused) palette.onFocusPill else palette.textPrimary,
-                                maxLines = 1
-                            )
                         }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(if (isWide) Modifier.widthIn(max = 680.dp) else Modifier)
+                        .fillMaxHeight()
+                ) {
+                    if (isRefreshing) {
+                        LinearProgressIndicator(
+                            color = palette.broadcastBlue,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
-                }
 
-                if (isRefreshing) {
-                    LinearProgressIndicator(
-                        color = palette.broadcastBlue,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                    )
-                }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        if (optionalCount > 0) {
+                            FilterChip(
+                                selected = showOptional,
+                                onClick = { showOptional = !showOptional },
+                                label = {
+                                    Text(
+                                        if (showOptional) "Masquer régionales ($optionalCount)"
+                                        else "+$optionalCount régionales"
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.28f else 0.16f),
+                                    selectedLabelColor = palette.broadcastBlue
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("snrt_toggle_optional_button")
+                            )
+                        }
 
-                // Filter & Venolie shortcut bar
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (optionalCount > 0) {
-                        var isToggleFocused by remember { mutableStateOf(false) }
-                        Surface(
-                            onClick = { showOptional = !showOptional },
-                            shape = RoundedCornerShape(999.dp),
-                            color = when {
-                                isToggleFocused -> palette.focusBorder
-                                showOptional -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.22f else 0.14f)
-                                else -> palette.surface
+                        FilterChip(
+                            selected = false,
+                            onClick = onOpenVenolieAlAoula,
+                            label = { Text("Al Aoula") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    tint = palette.liveEmerald,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             },
-                            border = BorderStroke(
-                                if (isToggleFocused) 2.dp else 1.dp,
-                                when {
-                                    isToggleFocused -> palette.focusBorder
-                                    showOptional -> palette.broadcastBlue
-                                    else -> palette.outlineSubtle.copy(alpha = 0.72f)
-                                }
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = palette.liveEmerald.copy(alpha = if (palette.isDark) 0.16f else 0.12f),
+                                labelColor = palette.textPrimary
                             ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
-                                .onFocusChanged { isToggleFocused = it.isFocused }
-                                .testTag("snrt_toggle_optional_button")
+                                .testTag("snrt_venolie_al_aoula_button")
+                        )
+
+                        if (!statusMessage.isNullOrBlank()) {
+                            Text(
+                                text = statusMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(bottom = 16.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(end = 10.dp)
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                            ) {
-                                Text(
-                                    text = if (showOptional) {
-                                        "Masquer les régionales ($optionalCount)"
-                                    } else {
-                                        "+$optionalCount régionales"
+                            itemsIndexed(
+                                items = visibleChannels,
+                                key = { _, ch -> ch.id }
+                            ) { index, entry ->
+                                val qualityLabel = if (entry.optional) "Régionale" else entry.qualityTag
+                                CarAutoChannelRow(
+                                    number = index + 1,
+                                    name = entry.name,
+                                    group = "$qualityLabel • Maroc",
+                                    showDivider = index < visibleChannels.lastIndex,
+                                    testTag = "snrt_channel_card_${entry.id}",
+                                    leadingContent = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(64.dp, 40.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                        ) {
+                                            BrandChannelBadge(
+                                                idKey = entry.id,
+                                                name = entry.name,
+                                                initials = entry.initials,
+                                                accentColorHex = entry.accentColor,
+                                                logoUrl = entry.logoUrl,
+                                                tvgId = entry.tvgId,
+                                                groupTitle = entry.groupTitle,
+                                                showLogos = showLogos,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
                                     },
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = when {
-                                        isToggleFocused -> palette.onFocusPill
-                                        showOptional -> palette.broadcastBlue
-                                        else -> palette.textPrimary
+                                    trailingContent = {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .background(
+                                                    palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.22f else 0.14f),
+                                                    CircleShape
+                                                )
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.PlayArrow,
+                                                contentDescription = "Lire ${entry.name}",
+                                                tint = palette.broadcastBlue,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    },
+                                    modifier = if (index == 0) {
+                                        Modifier.focusRequester(firstCardFocus)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = {
+                                        if (bouquetEntries.isNotEmpty()) {
+                                            onPlayMarocEntry(entry)
+                                        } else {
+                                            entry.snrtChannel?.let(onPlayChannel)
+                                        }
                                     }
                                 )
                             }
                         }
-                    }
 
-                    var isVenolieFocused by remember { mutableStateOf(false) }
-                    Surface(
-                        onClick = onOpenVenolieAlAoula,
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (isVenolieFocused) {
-                            palette.focusBorder
-                        } else {
-                            palette.liveEmerald.copy(alpha = if (palette.isDark) 0.16f else 0.12f)
-                        },
-                        border = BorderStroke(
-                            if (isVenolieFocused) 2.dp else 1.dp,
-                            if (isVenolieFocused) palette.focusBorder else palette.liveEmerald.copy(alpha = 0.55f)
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .onFocusChanged { isVenolieFocused = it.isFocused }
-                            .testTag("snrt_venolie_al_aoula_button")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Lire Al Aoula",
-                                tint = if (isVenolieFocused) palette.onFocusPill else palette.liveEmerald,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Al Aoula",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isVenolieFocused) palette.onFocusPill else palette.textPrimary,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    if (!statusMessage.isNullOrBlank()) {
-                        Text(
-                            text = statusMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                        CarAutoListScrollbar(
+                            listState = listState,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 4.dp)
                         )
                     }
                 }
 
-                // Cinema 16:9 channel grid
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 220.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    itemsIndexed(
-                        items = visibleChannels,
-                        key = { _, ch -> ch.id }
-                    ) { index, entry ->
-                        MarocBouquetCard(
-                            entry = entry,
-                            showLogos = showLogos,
-                            onClick = {
-                                if (bouquetEntries.isNotEmpty()) {
-                                    onPlayMarocEntry(entry)
-                                } else {
-                                    entry.snrtChannel?.let(onPlayChannel)
-                                }
-                            },
-                            modifier = if (index == 0) {
-                                Modifier.focusRequester(firstCardFocus)
-                            } else {
-                                Modifier
-                            }
+                // Right floating circular quick-action buttons on wide screens (Android Auto standard)
+                if (isWide) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .align(Alignment.Bottom)
+                            .padding(bottom = 8.dp)
+                    ) {
+                        CarAutoFloatingCircleButton(
+                            icon = Icons.Rounded.PlayArrow,
+                            contentDescription = "Lire Al Aoula",
+                            tint = palette.liveEmerald,
+                            onClick = onOpenVenolieAlAoula
+                        )
+                        CarAutoFloatingCircleButton(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = "Actualiser la liste Maroc",
+                            tint = palette.broadcastBlue,
+                            onClick = { if (!isRefreshing) onRefreshConfig() }
                         )
                     }
                 }

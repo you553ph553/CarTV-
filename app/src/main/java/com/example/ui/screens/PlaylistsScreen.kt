@@ -6,7 +6,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -75,6 +78,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
@@ -90,6 +95,10 @@ import com.example.data.PlaylistEntity
 import com.example.data.SnrtChannels
 import com.example.player.LivePreviewStore
 import com.example.ui.components.AppIcons
+import com.example.ui.components.CarAutoFloatingPanel
+import com.example.ui.components.CarAutoHairlineDivider
+import com.example.ui.components.CarAutoListScrollbar
+import com.example.ui.components.CarAutoValueRow
 import com.example.ui.components.LauncherAmbientHero
 import com.example.ui.components.LauncherChannelCard
 import com.example.ui.components.LauncherMarocTile
@@ -704,64 +713,108 @@ fun PlaylistsScreen(
     }
 
     if (showSourcesDialog) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showSourcesDialog = false },
-            title = { Text("Gérer les sources M3U (${playlists.size})") },
-            text = {
-                if (playlists.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.empty_playlists),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val sourcesListState = rememberLazyListState()
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x66000000))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { showSourcesDialog = false }
                     )
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 360.dp)
-                            .widthIn(max = 520.dp)
-                    ) {
-                        items(playlists, key = { "src_${it.id}" }) { playlist ->
-                            PlaylistRowCard(
-                                playlist = playlist,
-                                onClick = {
-                                    showSourcesDialog = false
-                                    optionsPlaylist = playlist
-                                },
-                                onLongClick = {
-                                    showSourcesDialog = false
-                                    optionsPlaylist = playlist
-                                },
-                                onMoreClick = {
-                                    showSourcesDialog = false
-                                    optionsPlaylist = playlist
+                    .padding(horizontal = 24.dp, vertical = 18.dp)
+            ) {
+                CarAutoFloatingPanel(
+                    title = "Sources M3U (${playlists.size})",
+                    onBack = { showSourcesDialog = false },
+                    onClose = { showSourcesDialog = false },
+                    closeTestTag = "sources_dialog_close_button",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                ) {
+                    if (playlists.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.empty_playlists),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp)
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 360.dp)
+                        ) {
+                            LazyColumn(
+                                state = sourcesListState,
+                                contentPadding = PaddingValues(vertical = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 8.dp)
+                            ) {
+                                itemsIndexed(playlists, key = { _, it -> "src_${it.id}" }) { idx, playlist ->
+                                    CarAutoValueRow(
+                                        title = playlist.name,
+                                        description = if (playlist.isLocalFile) "Fichier local" else "Lien en ligne",
+                                        valueText = "${playlist.channelCount}",
+                                        leadingIcon = AppIcons.LiveTv,
+                                        showChevron = true,
+                                        showDivider = idx < playlists.lastIndex,
+                                        onClick = {
+                                            showSourcesDialog = false
+                                            optionsPlaylist = playlist
+                                        }
+                                    )
                                 }
+                            }
+                            CarAutoListScrollbar(
+                                listState = sourcesListState,
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(end = 4.dp)
                             )
                         }
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showSourcesDialog = false
-                        onNavigateSettings()
-                    },
-                    modifier = Modifier.testTag("sources_dialog_settings_button")
-                ) {
-                    Text("Ajouter dans Réglages")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showSourcesDialog = false },
-                    modifier = Modifier.testTag("sources_dialog_close_button")
-                ) {
-                    Text(stringResource(R.string.action_cancel))
+                    CarAutoHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = {
+                                showSourcesDialog = false
+                                onNavigateSettings()
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.broadcastBlue,
+                                contentColor = palette.onPrimaryAction
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("sources_dialog_settings_button")
+                        ) {
+                            Text("Ajouter dans Réglages", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 
     if (showProfileDialog) {
@@ -779,20 +832,41 @@ fun PlaylistsScreen(
     }
 
     optionsPlaylist?.let { target ->
-        AlertDialog(
+        Dialog(
             onDismissRequest = { optionsPlaylist = null },
-            title = {
-                Text(
-                    text = target.name,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OptionActionRow(
-                        icon = Icons.Rounded.PlayArrow,
-                        label = "Ouvrir",
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x66000000))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { optionsPlaylist = null }
+                    )
+                    .padding(horizontal = 24.dp, vertical = 18.dp)
+            ) {
+                CarAutoFloatingPanel(
+                    title = target.name,
+                    subtitle = "${target.channelCount} chaînes",
+                    onBack = { optionsPlaylist = null },
+                    onClose = { optionsPlaylist = null },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 420.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                ) {
+                    CarAutoValueRow(
+                        title = "Ouvrir",
+                        leadingIcon = Icons.Rounded.PlayArrow,
+                        valueColor = palette.broadcastBlue,
+                        showChevron = true,
                         testTag = "option_open_button",
                         onClick = {
                             optionsPlaylist = null
@@ -800,9 +874,10 @@ fun PlaylistsScreen(
                         }
                     )
                     if (!target.isLocalFile) {
-                        OptionActionRow(
-                            icon = Icons.Rounded.Refresh,
-                            label = stringResource(R.string.action_refresh),
+                        CarAutoValueRow(
+                            title = stringResource(R.string.action_refresh),
+                            leadingIcon = Icons.Rounded.Refresh,
+                            valueColor = palette.broadcastBlue,
                             testTag = "option_refresh_button",
                             onClick = {
                                 optionsPlaylist = null
@@ -810,19 +885,21 @@ fun PlaylistsScreen(
                             }
                         )
                     }
-                    OptionActionRow(
-                        icon = Icons.Rounded.Edit,
-                        label = stringResource(R.string.action_rename),
+                    CarAutoValueRow(
+                        title = stringResource(R.string.action_rename),
+                        leadingIcon = Icons.Rounded.Edit,
+                        valueColor = palette.textPrimary,
                         testTag = "option_rename_button",
                         onClick = {
                             optionsPlaylist = null
                             renamePlaylist = target
                         }
                     )
-                    OptionActionRow(
-                        icon = AppIcons.DeleteOutline,
-                        label = stringResource(R.string.action_delete),
-                        tint = MaterialTheme.colorScheme.error,
+                    CarAutoValueRow(
+                        title = stringResource(R.string.action_delete),
+                        leadingIcon = AppIcons.DeleteOutline,
+                        valueColor = MaterialTheme.colorScheme.error,
+                        showDivider = false,
                         testTag = "option_delete_button",
                         onClick = {
                             optionsPlaylist = null
@@ -830,13 +907,8 @@ fun PlaylistsScreen(
                         }
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { optionsPlaylist = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
             }
-        )
+        }
     }
 
     renamePlaylist?.let { target ->
@@ -851,30 +923,72 @@ fun PlaylistsScreen(
     }
 
     deletePlaylist?.let { target ->
-        AlertDialog(
+        Dialog(
             onDismissRequest = { deletePlaylist = null },
-            title = { Text("Supprimer « ${target.name} » ?") },
-            text = {
-                Text("Voulez-vous supprimer « ${target.name} » et ses ${target.channelCount} chaînes ?")
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        deletePlaylist = null
-                        onDeletePlaylist(target)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.testTag("confirm_delete_button")
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x66000000))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { deletePlaylist = null }
+                    )
+                    .padding(horizontal = 24.dp, vertical = 18.dp)
+            ) {
+                CarAutoFloatingPanel(
+                    title = "Supprimer la liste ?",
+                    subtitle = target.name,
+                    onClose = { deletePlaylist = null },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 420.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
                 ) {
-                    Text(stringResource(R.string.action_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletePlaylist = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(
+                        text = "Voulez-vous supprimer « ${target.name} » et ses ${target.channelCount} chaînes ?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
+                    )
+                    CarAutoHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = { deletePlaylist = null },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(stringResource(R.string.action_cancel), color = palette.textSecondary)
+                        }
+                        Button(
+                            onClick = {
+                                deletePlaylist = null
+                                onDeletePlaylist(target)
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("confirm_delete_button")
+                        ) {
+                            Text(stringResource(R.string.action_delete), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 }
 
@@ -1213,35 +1327,84 @@ private fun RenamePlaylistDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
+    val palette = LocalAppColors.current
     var name by rememberSaveable(currentName) { mutableStateOf(currentName) }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("Renommer la liste") },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Nom de la liste") },
-                singleLine = true,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x66000000))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 24.dp, vertical = 18.dp)
+        ) {
+            CarAutoFloatingPanel(
+                title = "Renommer la liste",
+                onBack = onDismiss,
+                onClose = onDismiss,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("rename_input")
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name) },
-                enabled = name.isNotBlank(),
-                modifier = Modifier.testTag("confirm_rename_button")
+                    .widthIn(max = 440.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
             ) {
-                Text(stringResource(R.string.action_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                ) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Nom de la liste") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("rename_input")
+                    )
+                }
+                CarAutoHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.action_cancel), color = palette.textSecondary)
+                    }
+                    Button(
+                        onClick = { onConfirm(name) },
+                        enabled = name.isNotBlank(),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.broadcastBlue,
+                            contentColor = palette.onPrimaryAction
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("confirm_rename_button")
+                    ) {
+                        Text(stringResource(R.string.action_save), fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
-    )
+    }
 }

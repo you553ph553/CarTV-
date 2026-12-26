@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -82,6 +83,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.ChannelEntity
 import com.example.ui.ChannelsScreenState
@@ -92,6 +95,7 @@ import com.example.ui.components.CarAutoChannelRow
 import com.example.ui.components.CarAutoFloatingPanel
 import com.example.ui.components.CarAutoHairlineDivider
 import com.example.ui.components.CarAutoListScrollbar
+import com.example.ui.components.CarAutoValueRow
 import com.example.ui.components.LeanbackChannelCard
 import com.example.ui.components.TopTab
 import com.example.ui.components.TvSideNavScaffold
@@ -511,128 +515,160 @@ fun ChannelsScreen(
             delay(50L)
             runCatching { searchFieldFocus.requestFocus() }
         }
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showSearchDialog = false },
-            title = { Text("Rechercher une chaîne") },
-            text = {
-                OutlinedTextField(
-                    value = draftQuery,
-                    onValueChange = {
-                        draftQuery = it
-                        onSearchChange(it)
-                    },
-                    placeholder = { Text(stringResource(R.string.search_channel_hint)) },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (draftQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = {
-                                    draftQuery = ""
-                                    onSearchChange("")
-                                }
-                            ) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Effacer")
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { showSearchDialog = false }),
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val palette = LocalAppColors.current
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x66000000))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { showSearchDialog = false }
+                    )
+                    .padding(horizontal = 24.dp, vertical = 18.dp)
+            ) {
+                CarAutoFloatingPanel(
+                    title = "Rechercher une chaîne",
+                    subtitle = "${state.filteredCount} résultat(s)",
+                    onBack = { showSearchDialog = false },
+                    onClose = { showSearchDialog = false },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(searchFieldFocus)
-                        .testTag("channel_search_input")
-                )
-            },
-            confirmButton = {
-                Button(onClick = { showSearchDialog = false }) {
-                    Text("Afficher (${state.filteredCount})")
-                }
-            },
-            dismissButton = {
-                if (draftQuery.isNotEmpty()) {
-                    TextButton(
-                        onClick = {
-                            onSearchChange("")
-                            showSearchDialog = false
-                        }
+                        .widthIn(max = 460.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
-                        Text("Réinitialiser")
+                        OutlinedTextField(
+                            value = draftQuery,
+                            onValueChange = {
+                                draftQuery = it
+                                onSearchChange(it)
+                            },
+                            placeholder = { Text(stringResource(R.string.search_channel_hint)) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (draftQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = {
+                                            draftQuery = ""
+                                            onSearchChange("")
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Effacer")
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { showSearchDialog = false }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(searchFieldFocus)
+                                .testTag("channel_search_input")
+                        )
+                    }
+                    CarAutoHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (draftQuery.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    onSearchChange("")
+                                    showSearchDialog = false
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Réinitialiser", color = palette.textSecondary)
+                            }
+                        }
+                        Button(
+                            onClick = { showSearchDialog = false },
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Afficher (${state.filteredCount})", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
-        )
+        }
     }
 
     channelOptionsTarget?.let { target ->
-        AlertDialog(
+        Dialog(
             onDismissRequest = { channelOptionsTarget = null },
-            title = {
-                Text(
-                    text = target.name,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val palette = LocalAppColors.current
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x66000000))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { channelOptionsTarget = null }
+                    )
+                    .padding(horizontal = 24.dp, vertical = 18.dp)
+            ) {
+                CarAutoFloatingPanel(
+                    title = target.name,
+                    subtitle = target.groupTitle,
+                    onBack = { channelOptionsTarget = null },
+                    onClose = { channelOptionsTarget = null },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 420.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                ) {
+                    CarAutoValueRow(
+                        title = "Lire en plein écran",
+                        leadingIcon = Icons.Rounded.PlayArrow,
+                        valueColor = palette.broadcastBlue,
+                        showChevron = true,
                         onClick = {
                             channelOptionsTarget = null
                             onOpenChannel(target)
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = CinemaSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(14.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                tint = BroadcastBlue
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(text = "Lire en plein écran", color = TextPrimary)
                         }
-                    }
-
-                    Surface(
+                    )
+                    CarAutoValueRow(
+                        title = if (target.isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
+                        leadingIcon = if (target.isFavorite) Icons.Rounded.Star else AppIcons.StarOutline,
+                        valueColor = FavoriteGold,
+                        showDivider = false,
                         onClick = {
                             channelOptionsTarget = null
                             onToggleFavorite(target)
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = CinemaSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(14.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (target.isFavorite) Icons.Rounded.Star else AppIcons.StarOutline,
-                                contentDescription = null,
-                                tint = FavoriteGold
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = if (target.isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
-                                color = TextPrimary
-                            )
                         }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { channelOptionsTarget = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                    )
                 }
             }
-        )
+        }
     }
 }
 

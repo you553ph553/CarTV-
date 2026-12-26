@@ -86,8 +86,8 @@ enum class TopTab {
     NONE
 }
 
-private val RailShape = RoundedCornerShape(30.dp)
-private val RailItemShape = RoundedCornerShape(20.dp)
+private val RailShape = RoundedCornerShape(26.dp)
+private val RailItemShape = RoundedCornerShape(999.dp)
 
 /**
  * Floating Android Auto-inspired navigation dock:
@@ -227,61 +227,30 @@ private fun TvFloatingRail(
         }
     }
 
-    val railBrush = remember(palette.railTop, palette.railBottom, palette.isDark, isExpanded) {
-        val topAlpha = if (palette.isDark) {
-            if (isExpanded) 0.96f else 0.88f
-        } else {
-            if (isExpanded) 0.98f else 0.92f
-        }
-        val bottomAlpha = if (palette.isDark) {
-            if (isExpanded) 0.98f else 0.92f
-        } else {
-            if (isExpanded) 0.98f else 0.94f
-        }
-        Brush.verticalGradient(
-            colors = listOf(
-                palette.railTop.copy(alpha = topAlpha),
-                palette.railBottom.copy(alpha = bottomAlpha)
-            )
-        )
-    }
-
-    val borderBrush = remember(palette.isDark, isExpanded, palette.broadcastBlue, palette.glassBorder, palette.outlineSubtle) {
-        if (isExpanded) {
-            Brush.verticalGradient(
-                colors = listOf(
-                    palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.58f else 0.45f),
-                    palette.outlineSubtle.copy(alpha = 0.72f),
-                    palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.28f else 0.22f)
-                )
-            )
-        } else {
-            Brush.verticalGradient(
-                colors = listOf(
-                    palette.glassBorder,
-                    palette.outlineSubtle.copy(alpha = if (palette.isDark) 0.52f else 0.78f)
-                )
-            )
-        }
+    val dockBg = if (palette.isDark) Color(0xF51F2429) else Color(0xF5EBEEF2)
+    val dockBorder = if (palette.isDark) {
+        Color.White.copy(alpha = if (isExpanded) 0.18f else 0.10f)
+    } else {
+        Color.Black.copy(alpha = if (isExpanded) 0.14f else 0.08f)
     }
 
     Box(
         modifier = modifier
             .width(railWidth)
             .shadow(
-                elevation = if (isExpanded) 28.dp else 12.dp,
+                elevation = if (isExpanded) 16.dp else 6.dp,
                 shape = RailShape,
-                ambientColor = if (palette.isDark) Color.Black else palette.broadcastBlue.copy(alpha = 0.16f),
-                spotColor = if (palette.isDark) Color.Black else palette.broadcastBlue.copy(alpha = 0.20f)
+                ambientColor = Color.Black.copy(alpha = 0.25f),
+                spotColor = Color.Black.copy(alpha = 0.25f)
             )
             .clip(RailShape)
-            .background(railBrush)
-            .border(width = 1.dp, brush = borderBrush, shape = RailShape)
+            .background(dockBg)
+            .border(width = 1.dp, color = dockBorder, shape = RailShape)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (isCompact) 6.dp else 10.dp, vertical = 16.dp)
+                .padding(horizontal = if (isCompact) 6.dp else 10.dp, vertical = 14.dp)
                 .focusGroup(),
             horizontalAlignment = Alignment.Start
         ) {
@@ -500,17 +469,16 @@ private fun TvRailItem(
 
     val containerColor = when {
         highlighted -> palette.focusBorder
-        selected -> accent.copy(alpha = if (palette.isDark) 0.18f else 0.13f)
+        selected -> accent.copy(alpha = if (palette.isDark) 0.24f else 0.16f)
         else -> Color.Transparent
     }
     val contentColor = when {
         highlighted -> palette.onFocusPill
         selected -> accent
-        else -> palette.textSecondary
+        else -> if (palette.isDark) Color.White.copy(alpha = 0.80f) else Color(0xFF3C4043)
     }
     val border = when {
-        isFocused -> BorderStroke(1.5.dp, palette.focusBorder)
-        selected -> BorderStroke(1.dp, accent.copy(alpha = if (palette.isDark) 0.36f else 0.30f))
+        isFocused -> BorderStroke(2.dp, palette.focusBorder)
         else -> null
     }
 
@@ -518,10 +486,10 @@ private fun TvRailItem(
         shape = RailItemShape,
         color = containerColor,
         border = border,
-        shadowElevation = if (highlighted) 8.dp else 0.dp,
+        shadowElevation = if (highlighted) 4.dp else 0.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minWidth = 48.dp, minHeight = 56.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

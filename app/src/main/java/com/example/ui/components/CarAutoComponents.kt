@@ -643,3 +643,89 @@ fun CarAutoFloatingCircleButton(
         }
     }
 }
+
+/**
+ * Ligne de sélection unique standard Android Auto (pastille radio à gauche, séparateur fin,
+ * grande zone tactile >= 64dp et surbrillance claire pour la molette Škoda Swing 3).
+ */
+@Composable
+fun CarAutoRadioRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    testTag: String? = null,
+    showDivider: Boolean = true
+) {
+    val palette = LocalAppColors.current
+    var isFocused by remember { mutableStateOf(false) }
+    val rowBg = when {
+        isFocused -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.26f else 0.15f)
+        selected -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.14f else 0.09f)
+        else -> Color.Transparent
+    }
+    val ringColor = when {
+        selected -> palette.broadcastBlue
+        isFocused -> palette.focusBorder
+        palette.isDark -> Color.White.copy(alpha = 0.58f)
+        else -> Color.Black.copy(alpha = 0.48f)
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .background(rowBg)
+                .then(if (isFocused) Modifier.border(2.dp, palette.focusBorder) else Modifier)
+                .onFocusChanged { isFocused = it.isFocused }
+                .clickable(role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(24.dp)
+                    .border(2.dp, ringColor, CircleShape)
+            ) {
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .background(palette.broadcastBlue, CircleShape)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(18.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) palette.broadcastBlue else palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!description.isNullOrBlank()) {
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        if (showDivider) {
+            CarAutoHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
+        }
+    }
+}
+

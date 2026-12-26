@@ -106,6 +106,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -141,6 +143,7 @@ import com.example.ui.components.AppIcons
 import com.example.ui.components.CarAutoChannelRow
 import com.example.ui.components.CarAutoFloatingCircleButton
 import com.example.ui.components.CarAutoFloatingPanel
+import com.example.ui.components.CarAutoHairlineDivider
 import com.example.ui.components.CarAutoListScrollbar
 import com.example.ui.components.PlayerQualityDialog
 import com.example.ui.theme.BroadcastBlue
@@ -1172,73 +1175,85 @@ fun PlayerScreen(
             }
         }
 
-        // Playback error overlay
+        // Playback error overlay (Android Auto floating card)
         if (playbackError != null) {
+            val palette = LocalAppColors.current
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xAA000000)),
+                    .background(Color(0x88000000)),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = CinemaSurface,
-                    modifier = Modifier.padding(24.dp)
+                CarAutoFloatingPanel(
+                    title = "Erreur de lecture",
+                    subtitle = currentChannel?.name,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 460.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(24.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
                         Icon(
                             imageVector = AppIcons.WarningAmber,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(32.dp)
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Erreur de lecture",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = TextPrimary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = playbackError.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                            color = palette.textSecondary
                         )
-                        Spacer(modifier = Modifier.height(18.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(
-                                onClick = {
-                                    reconnectCount = 0
-                                    snrtTokenRetryCount = 0
-                                    currentChannel?.let {
-                                        if (SnrtChannels.isSnrtStreamUrl(it.streamUrl)) {
-                                            SnrtChannels.invalidateToken(it.streamUrl)
-                                            forceSnrtTokenRefresh = true
-                                        }
-                                    }
-                                    retryCounter++
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = BroadcastBlue,
-                                    contentColor = LocalAppColors.current.onPrimaryAction
-                                ),
-                                modifier = Modifier.testTag("player_retry_button")
+                    }
+                    CarAutoHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                    ) {
+                        if (channels.size > 1) {
+                            FilledTonalButton(
+                                onClick = { zap(1) },
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("player_error_next_button")
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.action_retry))
+                                Text(stringResource(R.string.next_channel))
                             }
-                            if (channels.size > 1) {
-                                FilledTonalButton(
-                                    onClick = { zap(1) },
-                                    modifier = Modifier.testTag("player_error_next_button")
-                                ) {
-                                    Text(stringResource(R.string.next_channel))
+                        }
+                        Button(
+                            onClick = {
+                                reconnectCount = 0
+                                snrtTokenRetryCount = 0
+                                currentChannel?.let {
+                                    if (SnrtChannels.isSnrtStreamUrl(it.streamUrl)) {
+                                        SnrtChannels.invalidateToken(it.streamUrl)
+                                        forceSnrtTokenRefresh = true
+                                    }
                                 }
-                            }
+                                retryCounter++
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BroadcastBlue,
+                                contentColor = palette.onPrimaryAction
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("player_retry_button")
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_retry), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1590,49 +1605,92 @@ private fun LeanbackPlayerChannelGridOverlay(
             delay(50L)
             runCatching { searchFieldFocus.requestFocus() }
         }
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showSearchDialog = false },
-            title = { Text("Rechercher une chaîne") },
-            text = {
-                OutlinedTextField(
-                    value = pickerQuery,
-                    onValueChange = { pickerQuery = it },
-                    placeholder = { Text(stringResource(R.string.search_channel_hint)) },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (pickerQuery.isNotEmpty()) {
-                            IconButton(onClick = { pickerQuery = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Effacer")
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { showSearchDialog = false }),
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x66000000))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { showSearchDialog = false }
+                    )
+                    .padding(horizontal = 24.dp, vertical = 18.dp)
+            ) {
+                CarAutoFloatingPanel(
+                    title = "Rechercher une chaîne",
+                    subtitle = "${filteredChannels.size} résultat(s)",
+                    onBack = { showSearchDialog = false },
+                    onClose = { showSearchDialog = false },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(searchFieldFocus)
-                )
-            },
-            confirmButton = {
-                Button(onClick = { showSearchDialog = false }) {
-                    Text("Afficher (${filteredChannels.size})")
-                }
-            },
-            dismissButton = {
-                if (pickerQuery.isNotEmpty()) {
-                    TextButton(
-                        onClick = {
-                            pickerQuery = ""
-                            showSearchDialog = false
-                        }
+                        .widthIn(max = 460.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
-                        Text("Réinitialiser")
+                        OutlinedTextField(
+                            value = pickerQuery,
+                            onValueChange = { pickerQuery = it },
+                            placeholder = { Text(stringResource(R.string.search_channel_hint)) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (pickerQuery.isNotEmpty()) {
+                                    IconButton(onClick = { pickerQuery = "" }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Effacer")
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { showSearchDialog = false }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(searchFieldFocus)
+                        )
+                    }
+                    CarAutoHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (pickerQuery.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    pickerQuery = ""
+                                    showSearchDialog = false
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Réinitialiser", color = palette.textSecondary)
+                            }
+                        }
+                        Button(
+                            onClick = { showSearchDialog = false },
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Afficher (${filteredChannels.size})", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
-        )
+        }
     }
 }
 
@@ -1647,61 +1705,51 @@ private fun TransparentColoredButton(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.08f else 1f,
+        targetValue = if (isFocused) 1.07f else 1f,
         animationSpec = tween(durationMillis = 100),
         label = "remoteBtnScale"
     )
+    val circleBg = if (isFocused) Color.White else Color(0xEC2B3036)
+    val iconTint = if (isFocused) Color(0xFF1F2429) else remoteColor
 
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (isFocused) Color(0x36FFFFFF) else Color.Transparent,
-        border = null,
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .onFocusChanged { isFocused = it.isFocused }
-            .testTag(testTag)
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = remoteColor,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.height(5.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(remoteColor, CircleShape)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge.copy(shadow = LabelTextShadow),
-                    color = remoteColor,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-            Spacer(modifier = Modifier.height(5.dp))
-            Box(
-                modifier = Modifier
-                    .width(34.dp)
-                    .height(3.dp)
-                    .background(
-                        if (isFocused) remoteColor else Color.Transparent,
-                        RoundedCornerShape(2.dp)
-                    )
-            )
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
         }
+    ) {
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = circleBg,
+            shadowElevation = 6.dp,
+            border = BorderStroke(
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) remoteColor else Color.White.copy(alpha = 0.22f)
+            ),
+            modifier = Modifier
+                .size(54.dp)
+                .onFocusChanged { isFocused = it.isFocused }
+                .testTag(testTag)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = iconTint,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(shadow = LabelTextShadow),
+            color = if (isFocused) Color.White else Color.White.copy(alpha = 0.92f),
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }
 

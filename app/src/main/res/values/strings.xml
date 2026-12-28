@@ -148,34 +148,4 @@
     <string name="start_page_slot_picker_title">Choisir un emplacement</string>
     <string name="start_page_slot_removed">Raccourci retiré</string>
     <string name="start_page_slot_saved">Raccourci enregistré</string>
-
-    <!-- Android Auto (Jetpack Car App Library) -->
-    <string name="car_home_title">CarTV+</string>
-    <string name="car_menu_categories">Catégories</string>
-    <string name="car_menu_categories_subtitle">Parcourir les bouquets</string>
-    <string name="car_default_category">Direct</string>
-    <string name="car_action_search">Rechercher</string>
-    <string name="car_action_surface">Vue carte</string>
-    <string name="car_action_settings">Réglages</string>
-    <string name="car_action_play">Lire</string>
-    <string name="car_action_pause">Pause</string>
-    <string name="car_action_next">Suivante</string>
-    <string name="car_action_prev">Précédente</string>
-    <string name="car_action_recenter">Recentrer</string>
-    <string name="car_action_zoom_in">Zoom +</string>
-    <string name="car_action_zoom_out">Zoom -</string>
-    <string name="car_action_pan">Déplacer</string>
-    <string name="car_action_open_phone">Ouvrir sur mobile</string>
-    <string name="car_status_playing">Lecture en cours</string>
-    <string name="car_status_paused">En pause</string>
-    <string name="car_status_driving_limit">Liste limitée en conduite</string>
-    <string name="car_status_parked_only">Action disponible à l\'arrêt uniquement</string>
-    <string name="car_search_hint">Rechercher une chaîne</string>
-    <string name="car_search_driving_blocked">Clavier désactivé en conduite. Garez le véhicule pour rechercher.</string>
-    <string name="car_surface_title">Contrôle surface</string>
-    <string name="car_surface_hint">Molette ou pavé : déplacer et zoomer</string>
-    <string name="car_surface_zoom_format">Zoom : %1$s×</string>
-    <string name="car_surface_offset_format">Position : %1$d, %2$d</string>
-    <string name="car_settings_opened">Ouverture des réglages sur le téléphone</string>
-    <string name="car_no_results">Aucune chaîne trouvée</string>
 </resources>

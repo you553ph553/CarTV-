@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <automotiveApp>
-    <!-- Déclare l'utilisation des templates officiels Jetpack Car App Library (Android Auto). -->
     <uses name="template" />
 </automotiveApp>

@@ -44,6 +44,7 @@ jobs:
           set -euo pipefail
           EXPECTED_SHA256="0147C02796C434C22ABF3700D9619BDB31346D410F044589A08E5460895F0B66"
 
+          GENERATED_KEYSTORE=0
           if [ -n "${KEYSTORE_B64_SECRET:-}" ]; then
             printf '%s' "$KEYSTORE_B64_SECRET" | tr -d '\r\n\t ' | base64 -d > debug.keystore
             echo "Restored debug.keystore from GitHub secret DEBUG_KEYSTORE_BASE64"
@@ -59,19 +60,17 @@ jobs:
             cp app/debug.keystore debug.keystore
             echo "Using existing app/debug.keystore ($(wc -c < debug.keystore) bytes)"
           else
-            echo "::error::Clé de signature fixe introuvable sur GitHub."
-            echo "Fichiers keystore détectés dans le dépôt :"
-            find . -maxdepth 3 -iname "*keystore*" -print || true
-            echo ""
-            echo "Solution recommandée (permanente) :"
-            echo "1. Ouvrez le fichier 'debug.keystore.base64' dans votre projet AI Studio (ou dans le ZIP exporté)."
-            echo "2. Copiez tout son contenu."
-            echo "3. Sur GitHub : Settings -> Secrets and variables -> Actions -> New repository secret"
-            echo "4. Nom : DEBUG_KEYSTORE_BASE64  |  Valeur : collez le contenu copié."
-            echo "5. Relancez ce workflow."
-            echo ""
-            echo "Alternative : envoyez manuellement 'debug.keystore.base64' à la racine du dépôt."
-            exit 1
+            GENERATED_KEYSTORE=1
+            echo "::warning::Clé fixe absente : génération automatique d'un debug.keystore temporaire. Ajoutez le secret DEBUG_KEYSTORE_BASE64 plus tard pour garder des mises à jour sans désinstallation."
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
           KEY_SHA256=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey \
@@ -82,7 +81,8 @@ jobs:
           fi
           echo "Keystore SHA-256: $KEY_SHA256"
           echo "KEY_SHA256=$KEY_SHA256" >> "$GITHUB_ENV"
-          if [ -z "${KEYSTORE_B64_SECRET:-}" ] && [ "$KEY_SHA256" != "$EXPECTED_SHA256" ]; then
+          echo "KEYSTORE_MODE=$([ "$GENERATED_KEYSTORE" -eq 1 ] && echo temporary || echo fixed)" >> "$GITHUB_ENV"
+          if [ "$GENERATED_KEYSTORE" -eq 0 ] && [ -z "${KEYSTORE_B64_SECRET:-}" ] && [ "$KEY_SHA256" != "$EXPECTED_SHA256" ]; then
             echo "::error::Empreinte de signature différente de la clé officielle CarTV+ ($EXPECTED_SHA256)."
             echo "Cela forcerait la désinstallation de l'ancienne version avant toute mise à jour."
             exit 1

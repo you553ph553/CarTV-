@@ -16,6 +16,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-and-release
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
@@ -37,31 +41,31 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
 
-      - name: Restore fixed signing keystore
+      - name: Restore or create persistent signing keystore
         env:
           KEYSTORE_B64_SECRET: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
-          EXPECTED_SHA256="0147C02796C434C22ABF3700D9619BDB31346D410F044589A08E5460895F0B66"
+          SIGNING_BRANCH="github-signing-key"
+          KEYSTORE_MODE=""
+          SAVED_SHA256=""
+          TEMP_KEY_DIR=$(mktemp -d)
+          trap 'rm -rf "$TEMP_KEY_DIR"' EXIT
 
-          GENERATED_KEYSTORE=0
           if [ -n "${KEYSTORE_B64_SECRET:-}" ]; then
             printf '%s' "$KEYSTORE_B64_SECRET" | tr -d '\r\n\t ' | base64 -d > debug.keystore
+            KEYSTORE_MODE="github-secret"
             echo "Restored debug.keystore from GitHub secret DEBUG_KEYSTORE_BASE64"
-          elif [ -s debug.keystore.base64 ]; then
-            tr -d '\r\n\t ' < debug.keystore.base64 | base64 -d > debug.keystore
-            echo "Restored debug.keystore from debug.keystore.base64 ($(wc -c < debug.keystore) bytes)"
-          elif [ -s app/debug.keystore.base64 ]; then
-            tr -d '\r\n\t ' < app/debug.keystore.base64 | base64 -d > debug.keystore
-            echo "Restored debug.keystore from app/debug.keystore.base64 ($(wc -c < debug.keystore) bytes)"
-          elif [ -s debug.keystore ]; then
-            echo "Using existing debug.keystore ($(wc -c < debug.keystore) bytes)"
-          elif [ -s app/debug.keystore ]; then
-            cp app/debug.keystore debug.keystore
-            echo "Using existing app/debug.keystore ($(wc -c < debug.keystore) bytes)"
+          elif git ls-remote --exit-code --heads origin "$SIGNING_BRANCH" > /dev/null 2>&1; then
+            git fetch --depth=1 origin "refs/heads/${SIGNING_BRANCH}:refs/remotes/origin/${SIGNING_BRANCH}"
+            git show "origin/${SIGNING_BRANCH}:debug.keystore.base64" | tr -d '\r\n\t ' | base64 -d > debug.keystore
+            if git cat-file -e "origin/${SIGNING_BRANCH}:keystore.sha256" 2>/dev/null; then
+              SAVED_SHA256=$(git show "origin/${SIGNING_BRANCH}:keystore.sha256" | tr -d '\r\n\t ' | tr '[:lower:]' '[:upper:]')
+            fi
+            KEYSTORE_MODE="github-branch-reused"
+            echo "Restored persistent debug.keystore from branch '${SIGNING_BRANCH}' ($(wc -c < debug.keystore) bytes)"
           else
-            GENERATED_KEYSTORE=1
-            echo "::warning::Clé fixe absente : génération automatique d'un debug.keystore temporaire. Ajoutez le secret DEBUG_KEYSTORE_BASE64 plus tard pour garder des mises à jour sans désinstallation."
+            echo "No secret or '${SIGNING_BRANCH}' branch found. Creating a new persistent signing keystore on GitHub..."
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -70,7 +74,41 @@ jobs:
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=CarTV+,O=CarTV,C=US"
+
+            NEW_SHA256=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey \
+              | awk -F'SHA256:' '/SHA256:/ {gsub(/[[:space:]:]/, "", $2); print toupper($2); exit}')
+            if [ -z "$NEW_SHA256" ]; then
+              echo "::error::Impossible de lire l'empreinte SHA-256 du nouveau keystore."
+              exit 1
+            fi
+
+            base64 -w 0 debug.keystore > "$TEMP_KEY_DIR/debug.keystore.base64"
+            printf '%s\n' "$NEW_SHA256" > "$TEMP_KEY_DIR/keystore.sha256"
+
+            BLOB_KS=$(git hash-object -w "$TEMP_KEY_DIR/debug.keystore.base64")
+            BLOB_SHA=$(git hash-object -w "$TEMP_KEY_DIR/keystore.sha256")
+            TREE=$(printf '100644 blob %s\tdebug.keystore.base64\n100644 blob %s\tkeystore.sha256\n' "$BLOB_KS" "$BLOB_SHA" | git mktree)
+            COMMIT=$(git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit-tree "$TREE" -m "chore: create persistent CarTV+ signing keystore")
+
+            if git push origin "${COMMIT}:refs/heads/${SIGNING_BRANCH}"; then
+              KEYSTORE_MODE="github-branch-created"
+              SAVED_SHA256="$NEW_SHA256"
+              echo "Saved new persistent signing keystore to branch '${SIGNING_BRANCH}' (SHA-256: $NEW_SHA256)"
+            elif git ls-remote --exit-code --heads origin "$SIGNING_BRANCH" > /dev/null 2>&1; then
+              echo "::warning::La branche ${SIGNING_BRANCH} a été créée en parallèle, récupération de la clé existante..."
+              git fetch --depth=1 origin "refs/heads/${SIGNING_BRANCH}:refs/remotes/origin/${SIGNING_BRANCH}"
+              git show "origin/${SIGNING_BRANCH}:debug.keystore.base64" | tr -d '\r\n\t ' | base64 -d > debug.keystore
+              if git cat-file -e "origin/${SIGNING_BRANCH}:keystore.sha256" 2>/dev/null; then
+                SAVED_SHA256=$(git show "origin/${SIGNING_BRANCH}:keystore.sha256" | tr -d '\r\n\t ' | tr '[:lower:]' '[:upper:]')
+              fi
+              KEYSTORE_MODE="github-branch-reused"
+            else
+              echo "::error::Impossible d'enregistrer le keystore sur la branche '${SIGNING_BRANCH}'. Vérifiez les permissions GitHub Actions (Read and write permissions)."
+              exit 1
+            fi
           fi
 
           KEY_SHA256=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey \
@@ -79,14 +117,15 @@ jobs:
             echo "::error::Impossible de lire l'empreinte SHA-256 de debug.keystore."
             exit 1
           fi
-          echo "Keystore SHA-256: $KEY_SHA256"
-          echo "KEY_SHA256=$KEY_SHA256" >> "$GITHUB_ENV"
-          echo "KEYSTORE_MODE=$([ "$GENERATED_KEYSTORE" -eq 1 ] && echo temporary || echo fixed)" >> "$GITHUB_ENV"
-          if [ "$GENERATED_KEYSTORE" -eq 0 ] && [ -z "${KEYSTORE_B64_SECRET:-}" ] && [ "$KEY_SHA256" != "$EXPECTED_SHA256" ]; then
-            echo "::error::Empreinte de signature différente de la clé officielle CarTV+ ($EXPECTED_SHA256)."
-            echo "Cela forcerait la désinstallation de l'ancienne version avant toute mise à jour."
+
+          if [ -n "$SAVED_SHA256" ] && [ "$KEY_SHA256" != "$SAVED_SHA256" ]; then
+            echo "::error::Empreinte de signature différente de la clé persistante GitHub ($SAVED_SHA256 vs $KEY_SHA256)."
             exit 1
           fi
+
+          echo "Keystore mode: $KEYSTORE_MODE | SHA-256: $KEY_SHA256"
+          echo "KEY_SHA256=$KEY_SHA256" >> "$GITHUB_ENV"
+          echo "KEYSTORE_MODE=$KEYSTORE_MODE" >> "$GITHUB_ENV"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -162,5 +201,6 @@ jobs:
             - version_code: ${{ steps.meta.outputs.version_code }}
             - sha256: ${{ steps.meta.outputs.sha256 }}
             - signer_sha256: ${{ steps.meta.outputs.signer_sha256 }}
+            - keystore_mode: ${{ env.KEYSTORE_MODE }}
 
             Installez l'APK joint pour mettre à jour l'application sans perdre vos favoris ni vos playlists.

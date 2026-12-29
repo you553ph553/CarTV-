@@ -3,6 +3,7 @@ package com.example
 import com.example.R
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
@@ -13,14 +14,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,7 +51,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -56,6 +69,7 @@ import androidx.navigation.toRoute
 import com.example.data.GitHubUpdateManager
 import com.example.car.CarCommand
 import com.example.car.CarCommandTarget
+import com.example.car.CarInputDebugEvent
 import com.example.car.CarKeys
 import com.example.data.IptvRepository
 import com.example.data.UpdateUiState
@@ -93,8 +107,8 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
         val handler = activeKeyEventHandler
         if (handler != null) {
             val code = when (command) {
-                CarCommand.NEXT -> KeyEvent.KEYCODE_CHANNEL_UP
-                CarCommand.PREVIOUS -> KeyEvent.KEYCODE_CHANNEL_DOWN
+                CarCommand.NEXT, CarCommand.DOWN, CarCommand.RIGHT -> KeyEvent.KEYCODE_CHANNEL_UP
+                CarCommand.PREVIOUS, CarCommand.UP, CarCommand.LEFT -> KeyEvent.KEYCODE_CHANNEL_DOWN
                 CarCommand.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
                 CarCommand.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
                 else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
@@ -123,16 +137,39 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
         setContent {
             val sharedViewModel: IptvViewModel = viewModel()
             val rootSettings by sharedViewModel.settings.collectAsStateWithLifecycle()
+            val debugEnabled by CarKeys.debugOverlayEnabled.collectAsStateWithLifecycle()
+            val debugEvents by CarKeys.debugEvents.collectAsStateWithLifecycle()
             LiveIptvTheme(themeMode = rootSettings.themeMode) {
-                LiveIptvNavHost(
-                    isInPipMode = isInPipState,
-                    onRegisterKeyHandler = { handler -> activeKeyEventHandler = handler },
-                    onRegisterMenuCommandHandler = { handler -> activeMenuCommandHandler = handler },
-                    onRegisterQueueSelectHandler = { handler -> activeQueueSelectHandler = handler },
-                    viewModel = sharedViewModel
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LiveIptvNavHost(
+                        isInPipMode = isInPipState,
+                        onRegisterKeyHandler = { handler -> activeKeyEventHandler = handler },
+                        onRegisterMenuCommandHandler = { handler -> activeMenuCommandHandler = handler },
+                        onRegisterQueueSelectHandler = { handler -> activeQueueSelectHandler = handler },
+                        viewModel = sharedViewModel
+                    )
+                    if (debugEnabled && !isInPipState) {
+                        CarInputDebugOverlay(
+                            events = debugEvents,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .safeDrawingPadding()
+                                .padding(top = 8.dp, end = 12.dp)
+                                .zIndex(99f)
+                        )
+                    }
+                }
             }
         }
+    }
+
+    /**
+     * Intercepte les événements rotatifs / molette / joystick AVANT que les listes Compose
+     * ne consomment ACTION_SCROLL pour défiler sans déplacer le focus.
+     */
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (CarKeys.onGenericMotionEvent(event)) return true
+        return super.dispatchGenericMotionEvent(event)
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
@@ -141,6 +178,9 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (CarKeys.isDispatchingSynthetic) {
+            return super.dispatchKeyEvent(event)
+        }
         if (CarKeys.onKey(event)) return true
         val handler = activeKeyEventHandler
         if (handler != null) {
@@ -160,7 +200,20 @@ class MainActivity : ComponentActivity(), CarCommandTarget {
                 return true
             }
         }
-        return super.dispatchKeyEvent(event)
+        val handledBySuper = super.dispatchKeyEvent(event)
+        if (!handledBySuper &&
+            activeKeyEventHandler == null &&
+            event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 &&
+            (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER ||
+                event.keyCode == KeyEvent.KEYCODE_BUTTON_A)
+        ) {
+            // Si aucun élément n'avait le focus (ex. juste après un appui tactile), réveiller le focus.
+            return activeMenuCommandHandler?.invoke(CarCommand.SELECT) == true
+        }
+        return handledBySuper
     }
 
     override fun onPictureInPictureModeChanged(
@@ -242,53 +295,78 @@ private fun LiveIptvNavHost(
     }
 
     DisposableEffect(focusManager, hostView) {
+        fun tryMove(
+            first: FocusDirection,
+            second: FocusDirection? = null,
+            third: FocusDirection? = null
+        ): Boolean {
+            return runCatching {
+                if (focusManager.moveFocus(first)) return@runCatching true
+                if (second != null && focusManager.moveFocus(second)) return@runCatching true
+                if (third != null && focusManager.moveFocus(third)) return@runCatching true
+                false
+            }.getOrDefault(false)
+        }
+
+        fun ensureActiveFocus(): Boolean {
+            return runCatching {
+                if (!hostView.hasFocus()) hostView.requestFocus()
+                focusManager.moveFocus(FocusDirection.Enter) ||
+                    focusManager.moveFocus(FocusDirection.Next) ||
+                    focusManager.moveFocus(FocusDirection.Down)
+            }.getOrDefault(false)
+        }
+
         onRegisterMenuCommandHandler { command ->
             if (!hostView.isAttachedToWindow) return@onRegisterMenuCommandHandler false
             when (command) {
-                CarCommand.NEXT -> {
-                    runCatching {
-                        focusManager.moveFocus(FocusDirection.Next) ||
-                            focusManager.moveFocus(FocusDirection.Down) ||
-                            focusManager.moveFocus(FocusDirection.Right)
-                    }.getOrDefault(false)
-                }
-                CarCommand.PREVIOUS -> {
-                    runCatching {
-                        focusManager.moveFocus(FocusDirection.Previous) ||
-                            focusManager.moveFocus(FocusDirection.Up) ||
-                            focusManager.moveFocus(FocusDirection.Left)
-                    }.getOrDefault(false)
-                }
+                CarCommand.UP ->
+                    tryMove(FocusDirection.Up, FocusDirection.Previous) || ensureActiveFocus()
+                CarCommand.DOWN ->
+                    tryMove(FocusDirection.Down, FocusDirection.Next) || ensureActiveFocus()
+                CarCommand.LEFT ->
+                    tryMove(FocusDirection.Left, FocusDirection.Previous) || ensureActiveFocus()
+                CarCommand.RIGHT ->
+                    tryMove(FocusDirection.Right, FocusDirection.Next) || ensureActiveFocus()
+                CarCommand.NEXT ->
+                    tryMove(FocusDirection.Down, FocusDirection.Next, FocusDirection.Right) ||
+                        ensureActiveFocus()
+                CarCommand.PREVIOUS ->
+                    tryMove(FocusDirection.Up, FocusDirection.Previous, FocusDirection.Left) ||
+                        ensureActiveFocus()
                 CarCommand.SELECT, CarCommand.PLAY, CarCommand.PAUSE -> {
-                    runCatching {
-                        val down = KeyEvent(
-                            0L,
-                            0L,
-                            KeyEvent.ACTION_DOWN,
-                            KeyEvent.KEYCODE_DPAD_CENTER,
-                            0,
-                            0,
-                            KeyCharacterMap.VIRTUAL_KEYBOARD,
-                            0,
-                            0,
-                            InputDevice.SOURCE_DPAD
-                        )
-                        val up = KeyEvent(
-                            0L,
-                            0L,
-                            KeyEvent.ACTION_UP,
-                            KeyEvent.KEYCODE_DPAD_CENTER,
-                            0,
-                            0,
-                            KeyCharacterMap.VIRTUAL_KEYBOARD,
-                            0,
-                            0,
-                            InputDevice.SOURCE_DPAD
-                        )
-                        val d = hostView.dispatchKeyEvent(down)
-                        val u = hostView.dispatchKeyEvent(up)
-                        d || u
-                    }.getOrDefault(false)
+                    CarKeys.runWithSyntheticGuard {
+                        runCatching {
+                            val now = SystemClock.uptimeMillis()
+                            val down = KeyEvent(
+                                now,
+                                now,
+                                KeyEvent.ACTION_DOWN,
+                                KeyEvent.KEYCODE_DPAD_CENTER,
+                                0,
+                                0,
+                                KeyCharacterMap.VIRTUAL_KEYBOARD,
+                                0,
+                                0,
+                                InputDevice.SOURCE_DPAD
+                            )
+                            val up = KeyEvent(
+                                now,
+                                now,
+                                KeyEvent.ACTION_UP,
+                                KeyEvent.KEYCODE_DPAD_CENTER,
+                                0,
+                                0,
+                                KeyCharacterMap.VIRTUAL_KEYBOARD,
+                                0,
+                                0,
+                                InputDevice.SOURCE_DPAD
+                            )
+                            val d = hostView.dispatchKeyEvent(down)
+                            val u = hostView.dispatchKeyEvent(up)
+                            (d || u) || ensureActiveFocus()
+                        }.getOrDefault(false)
+                    }
                 }
                 CarCommand.BACK -> false
             }
@@ -725,3 +803,88 @@ private fun SplashBannerScreen() {
         )
     }
 }
+
+@Composable
+private fun CarInputDebugOverlay(
+    events: List<CarInputDebugEvent>,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xD90A0F18),
+        border = BorderStroke(1.dp, Color(0x664A9EFF)),
+        shadowElevation = 8.dp,
+        modifier = modifier
+            .widthIn(min = 240.dp, max = 380.dp)
+            .testTag("car_input_debug_overlay")
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "DEBUG COMMANDES VOITURE",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF60A5FA),
+                    letterSpacing = 0.6.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${events.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF94A3B8)
+                )
+            }
+            if (events.isEmpty()) {
+                Text(
+                    text = "En attente d'événements molette/DPAD/touches…",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    color = Color(0xFFCBD5E1)
+                )
+            } else {
+                events.forEach { ev ->
+                    val typeColor = when (ev.type) {
+                        "MOTION" -> Color(0xFF22D3EE)
+                        "KEY" -> Color(0xFFFBBF24)
+                        "MEDIA" -> Color(0xFF34D399)
+                        "CMD" -> Color(0xFF60A5FA)
+                        else -> Color(0xFFCBD5E1)
+                    }
+                    val shortCode = ev.code.removePrefix("KEYCODE_")
+                    val line = buildString {
+                        append("[")
+                        append(ev.type)
+                        append("|")
+                        append(ev.source)
+                        append("] ")
+                        append(shortCode)
+                        append(" ")
+                        append(ev.action)
+                        if (ev.value.isNotBlank()) {
+                            append(" (")
+                            append(ev.value)
+                            append(")")
+                        }
+                    }
+                    Text(
+                        text = line,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        color = typeColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+

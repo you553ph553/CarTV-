@@ -66,6 +66,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -99,6 +100,7 @@ import com.example.ui.components.CarAutoValueRow
 import com.example.ui.components.LeanbackChannelCard
 import com.example.ui.components.TopTab
 import com.example.ui.components.TvSideNavScaffold
+import com.example.ui.components.ensureItemVisibleForRotary
 import com.example.ui.theme.BroadcastBlue
 import com.example.ui.theme.BroadcastBlueDeep
 import com.example.ui.theme.CinemaBackground
@@ -114,6 +116,7 @@ import com.example.ui.theme.RecordingRed
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val ChannelCardShape = RoundedCornerShape(16.dp)
 
@@ -149,7 +152,9 @@ fun ChannelsScreen(
 
     val gridFirstFocusRequester = remember { FocusRequester() }
     val sidebarFocusRequester = remember { FocusRequester() }
+    val railFocusRequester = remember { FocusRequester() }
     val topSearchFocusRequester = remember { FocusRequester() }
+    var isTwoPaneActive by remember { mutableStateOf(false) }
 
     LaunchedEffect(feedbackMessage) {
         if (!feedbackMessage.isNullOrBlank()) {
@@ -193,6 +198,7 @@ fun ChannelsScreen(
                 val palette = LocalAppColors.current
                 val isCompactLayout = maxWidth < 640.dp
                 val useTwoPane = !state.favoritesOnly && maxWidth >= 680.dp
+                LaunchedEffect(useTwoPane) { isTwoPaneActive = useTwoPane }
                 val showSpotlight = !isCompactLayout && isGridView && state.channels.isNotEmpty()
                 val headerTitle = if (state.favoritesOnly) {
                     stringResource(R.string.nav_favorites)
@@ -278,6 +284,7 @@ fun ChannelsScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         val groupListState = rememberLazyListState()
+                        val groupScrollScope = rememberCoroutineScope()
                         // Left floating Android Auto categories card
                         CarAutoFloatingPanel(
                             title = "Catégories",
@@ -307,7 +314,15 @@ fun ChannelsScreen(
                                             showDivider = state.groups.isNotEmpty(),
                                             modifier = Modifier
                                                 .focusRequester(sidebarFocusRequester)
-                                                .focusProperties { right = gridFirstFocusRequester },
+                                                .focusProperties {
+                                                    if (showTopNav) left = railFocusRequester
+                                                    if (state.channels.isNotEmpty()) right = gridFirstFocusRequester
+                                                },
+                                            onFocused = {
+                                                groupScrollScope.launch {
+                                                    groupListState.ensureItemVisibleForRotary(0)
+                                                }
+                                            },
                                             onClick = { onSelectGroup(null) }
                                         )
                                     }
@@ -321,7 +336,15 @@ fun ChannelsScreen(
                                             count = grp.count,
                                             selected = state.selectedGroup == key,
                                             showDivider = idx < state.groups.lastIndex,
-                                            modifier = Modifier.focusProperties { right = gridFirstFocusRequester },
+                                            modifier = Modifier.focusProperties {
+                                                if (showTopNav) left = railFocusRequester
+                                                if (state.channels.isNotEmpty()) right = gridFirstFocusRequester
+                                            },
+                                            onFocused = {
+                                                groupScrollScope.launch {
+                                                    groupListState.ensureItemVisibleForRotary(idx + 1)
+                                                }
+                                            },
                                             onClick = { onSelectGroup(key) }
                                         )
                                     }
@@ -463,7 +486,7 @@ fun ChannelsScreen(
                                 isCompact = isCompactLayout,
                                 emptyMessage = if (state.favoritesOnly) "Aucune chaîne en favori." else "Aucune chaîne ne correspond à votre recherche.",
                                 firstFocusRequester = gridFirstFocusRequester,
-                                leftFocusRequester = null,
+                                leftFocusRequester = if (showTopNav) railFocusRequester else null,
                                 upFocusRequester = topSearchFocusRequester,
                                 onLoadMore = onLoadMore,
                                 onChannelFocused = { idx, ch ->
@@ -488,6 +511,12 @@ fun ChannelsScreen(
                 onNavigateSettings = onNavigateSettings,
                 updateBadgeTag = updateBadgeTag,
                 onClickUpdateBadge = onClickUpdateBadge,
+                railFocusRequester = railFocusRequester,
+                contentFocusRequester = when {
+                    isTwoPaneActive -> sidebarFocusRequester
+                    state.channels.isNotEmpty() -> gridFirstFocusRequester
+                    else -> null
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .background(bgBrush)
@@ -862,13 +891,14 @@ private fun GroupSidebarItem(
     selected: Boolean,
     showDivider: Boolean = true,
     modifier: Modifier = Modifier,
+    onFocused: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val palette = LocalAppColors.current
     var isFocused by remember { mutableStateOf(false) }
 
     val bg = when {
-        isFocused -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.28f else 0.16f)
+        isFocused -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.34f else 0.22f)
         selected -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.16f else 0.11f)
         else -> Color.Transparent
     }
@@ -878,43 +908,58 @@ private fun GroupSidebarItem(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .background(bg)
-                .then(if (isFocused) Modifier.border(2.dp, palette.focusBorder) else Modifier)
-                .onFocusChanged { isFocused = it.isFocused }
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (selected) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .background(bg)
+                    .then(if (isFocused) Modifier.border(3.dp, palette.focusBorder) else Modifier)
+                    .onFocusChanged {
+                        isFocused = it.isFocused
+                        if (it.isFocused) onFocused?.invoke()
+                    }
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(22.dp)
+                            .clip(CircleShape)
+                            .background(palette.broadcastBlue)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.Medium,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected || isFocused) palette.broadcastBlue else palette.textSecondary
+                )
+            }
+            if (isFocused) {
                 Box(
                     modifier = Modifier
-                        .width(4.dp)
-                        .height(22.dp)
-                        .clip(CircleShape)
-                        .background(palette.broadcastBlue)
+                        .align(Alignment.CenterStart)
+                        .width(5.dp)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                        .background(palette.focusBorder)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
             }
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.Medium,
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected || isFocused) palette.broadcastBlue else palette.textSecondary
-            )
         }
         if (showDivider) {
             CarAutoHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
@@ -959,6 +1004,7 @@ private fun ChannelsBody(
         return
     }
 
+    val scrollScope = rememberCoroutineScope()
     if (isGridView) {
         val gridState = rememberLazyGridState()
         LaunchedEffect(gridState, channels.size, hasMore) {
@@ -1006,7 +1052,10 @@ private fun ChannelsBody(
                                     up = upFocusRequester
                                 }
                             },
-                        onFocused = { onChannelFocused(index + 1, channel) },
+                        onFocused = {
+                            onChannelFocused(index + 1, channel)
+                            scrollScope.launch { gridState.ensureItemVisibleForRotary(index) }
+                        },
                         onClick = { onOpenChannel(channel) },
                         onLongClick = { onLongClickChannel(channel) },
                         onQuickFavorite = { onQuickFavorite(channel) }
@@ -1046,7 +1095,10 @@ private fun ChannelsBody(
                                 if (leftFocusRequester != null) left = leftFocusRequester
                                 if (index == 0 && upFocusRequester != null) up = upFocusRequester
                             },
-                        onFocused = { onChannelFocused(index + 1, channel) },
+                        onFocused = {
+                            onChannelFocused(index + 1, channel)
+                            scrollScope.launch { listState.ensureItemVisibleForRotary(index) }
+                        },
                         onClick = { onOpenChannel(channel) },
                         onLongClick = { onLongClickChannel(channel) },
                         onQuickFavorite = { onQuickFavorite(channel) }

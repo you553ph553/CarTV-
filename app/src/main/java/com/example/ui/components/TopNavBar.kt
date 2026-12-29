@@ -54,6 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -103,6 +106,8 @@ fun TvSideNavScaffold(
     onNavigateSettings: () -> Unit,
     updateBadgeTag: String? = null,
     onClickUpdateBadge: () -> Unit = onNavigateSettings,
+    railFocusRequester: FocusRequester? = null,
+    contentFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -115,7 +120,7 @@ fun TvSideNavScaffold(
     LaunchedEffect(activeTab) {
         allowFocusExpand = false
         railOpenedByFocus = false
-        delay(500L)
+        delay(120L)
         allowFocusExpand = true
     }
 
@@ -186,6 +191,8 @@ fun TvSideNavScaffold(
             onNavigateFavorites = onNavigateFavorites,
             onNavigateSettings = onNavigateSettings,
             onClickUpdateBadge = onClickUpdateBadge,
+            railFocusRequester = railFocusRequester,
+            contentFocusRequester = contentFocusRequester,
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()
@@ -215,6 +222,8 @@ private fun TvFloatingRail(
     onNavigateFavorites: () -> Unit,
     onNavigateSettings: () -> Unit,
     onClickUpdateBadge: () -> Unit,
+    railFocusRequester: FocusRequester? = null,
+    contentFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAppColors.current
@@ -336,6 +345,8 @@ private fun TvFloatingRail(
                     icon = Icons.Rounded.Home,
                     selected = activeTab == TopTab.HOME,
                     expanded = isExpanded,
+                    focusRequester = if (activeTab == TopTab.HOME || activeTab == TopTab.NONE) railFocusRequester else null,
+                    rightFocusRequester = contentFocusRequester,
                     testTag = "nav_home",
                     onClick = onNavigateHome
                 )
@@ -344,6 +355,8 @@ private fun TvFloatingRail(
                     icon = if (activeTab == TopTab.CHANNELS) AppIcons.LiveTv else AppIcons.Tv,
                     selected = activeTab == TopTab.CHANNELS,
                     expanded = isExpanded,
+                    focusRequester = if (activeTab == TopTab.CHANNELS) railFocusRequester else null,
+                    rightFocusRequester = contentFocusRequester,
                     testTag = "nav_channels",
                     onClick = onNavigateChannels
                 )
@@ -353,6 +366,8 @@ private fun TvFloatingRail(
                     selected = activeTab == TopTab.FAVORITES,
                     expanded = isExpanded,
                     activeAccent = palette.favoriteGold,
+                    focusRequester = if (activeTab == TopTab.FAVORITES) railFocusRequester else null,
+                    rightFocusRequester = contentFocusRequester,
                     testTag = "nav_favorites",
                     onClick = onNavigateFavorites
                 )
@@ -363,6 +378,8 @@ private fun TvFloatingRail(
                     expanded = isExpanded,
                     showBadgeDot = !updateBadgeTag.isNullOrBlank() && !isExpanded,
                     badgeDotColor = palette.liveEmerald,
+                    focusRequester = if (activeTab == TopTab.SETTINGS) railFocusRequester else null,
+                    rightFocusRequester = contentFocusRequester,
                     testTag = "nav_settings",
                     onClick = onNavigateSettings
                 )
@@ -451,6 +468,8 @@ private fun TvRailItem(
     activeAccent: Color? = null,
     showBadgeDot: Boolean = false,
     badgeDotColor: Color? = null,
+    focusRequester: FocusRequester? = null,
+    rightFocusRequester: FocusRequester? = null,
     onClick: () -> Unit
 ) {
     val palette = LocalAppColors.current
@@ -478,7 +497,7 @@ private fun TvRailItem(
         else -> if (palette.isDark) Color.White.copy(alpha = 0.80f) else Color(0xFF3C4043)
     }
     val border = when {
-        isFocused -> BorderStroke(2.dp, palette.focusBorder)
+        isFocused -> BorderStroke(3.dp, palette.focusBorder)
         else -> null
     }
 
@@ -490,6 +509,14 @@ private fun TvRailItem(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .then(
+                if (rightFocusRequester != null) {
+                    Modifier.focusProperties { right = rightFocusRequester }
+                } else {
+                    Modifier
+                }
+            )
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

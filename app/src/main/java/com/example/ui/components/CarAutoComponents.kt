@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,6 +75,47 @@ private val CarAutoBadgePalette = listOf(
 
 fun carAutoBadgeColor(index: Int): Color =
     CarAutoBadgePalette[(index.coerceAtLeast(0)) % CarAutoBadgePalette.size]
+
+/**
+ * Fait défiler en douceur une LazyColumn lorsque l'élément sélectionné à la molette
+ * approche du bord haut/bas, tout en gardant la ligne suivante visible pour le focus.
+ */
+suspend fun LazyListState.ensureItemVisibleForRotary(index: Int, edgePaddingPx: Int = 56) {
+    val info = layoutInfo
+    val visible = info.visibleItemsInfo.firstOrNull { it.index == index }
+    if (visible == null) {
+        animateScrollToItem(index)
+        return
+    }
+    val topBound = info.viewportStartOffset + edgePaddingPx
+    val bottomBound = info.viewportEndOffset - edgePaddingPx
+    val itemTop = visible.offset
+    val itemBottom = visible.offset + visible.size
+    when {
+        itemTop < topBound -> animateScrollBy((itemTop - topBound).toFloat())
+        itemBottom > bottomBound -> animateScrollBy((itemBottom - bottomBound).toFloat())
+    }
+}
+
+/**
+ * Fait défiler en douceur une LazyVerticalGrid lorsque la tuile focalisée approche des bords.
+ */
+suspend fun LazyGridState.ensureItemVisibleForRotary(index: Int, edgePaddingPx: Int = 56) {
+    val info = layoutInfo
+    val visible = info.visibleItemsInfo.firstOrNull { it.index == index }
+    if (visible == null) {
+        animateScrollToItem(index)
+        return
+    }
+    val topBound = info.viewportStartOffset + edgePaddingPx
+    val bottomBound = info.viewportEndOffset - edgePaddingPx
+    val itemTop = visible.offset.y
+    val itemBottom = visible.offset.y + visible.size.height
+    when {
+        itemTop < topBound -> animateScrollBy((itemTop - topBound).toFloat())
+        itemBottom > bottomBound -> animateScrollBy((itemBottom - bottomBound).toFloat())
+    }
+}
 
 /**
  * Surface flottante standard Android Auto (inspirée de Waze « Around you » et Google Maps « Route options ») :
@@ -292,13 +335,14 @@ fun CarAutoCheckboxRow(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
+    onFocused: (() -> Unit)? = null,
     testTag: String? = null,
     showDivider: Boolean = true
 ) {
     val palette = LocalAppColors.current
     var isFocused by remember { mutableStateOf(false) }
     val rowBg = when {
-        isFocused -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
+        isFocused -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.32f else 0.20f)
         else -> Color.Transparent
     }
     val boxBorderColor = when {
@@ -309,27 +353,31 @@ fun CarAutoCheckboxRow(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .background(rowBg)
-                .then(
-                    if (isFocused) {
-                        Modifier.border(2.dp, palette.focusBorder)
-                    } else {
-                        Modifier
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .background(rowBg)
+                    .then(
+                        if (isFocused) {
+                            Modifier.border(3.dp, palette.focusBorder)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .onFocusChanged {
+                        isFocused = it.isFocused
+                        if (it.isFocused) onFocused?.invoke()
                     }
-                )
-                .onFocusChanged { isFocused = it.isFocused }
-                .clickable(
-                    role = Role.Checkbox,
-                    onClick = onToggle
-                )
-                .padding(horizontal = 20.dp, vertical = 14.dp)
-                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-        ) {
+                    .clickable(
+                        role = Role.Checkbox,
+                        onClick = onToggle
+                    )
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -369,6 +417,17 @@ fun CarAutoCheckboxRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                }
+            }
+            if (isFocused) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .width(5.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                        .background(palette.focusBorder)
+                )
             }
         }
         if (showDivider) {
@@ -391,30 +450,35 @@ fun CarAutoValueRow(
     leadingIcon: ImageVector? = null,
     enabled: Boolean = true,
     showChevron: Boolean = false,
+    onFocused: (() -> Unit)? = null,
     testTag: String? = null,
     showDivider: Boolean = true
 ) {
     val palette = LocalAppColors.current
     var isFocused by remember { mutableStateOf(false) }
     val rowBg = if (isFocused) {
-        palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
+        palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.32f else 0.20f)
     } else {
         Color.Transparent
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .background(rowBg)
-                .then(if (isFocused) Modifier.border(2.dp, palette.focusBorder) else Modifier)
-                .onFocusChanged { isFocused = it.isFocused }
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = 20.dp, vertical = 14.dp)
-                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .background(rowBg)
+                    .then(if (isFocused) Modifier.border(3.dp, palette.focusBorder) else Modifier)
+                    .onFocusChanged {
+                        isFocused = it.isFocused
+                        if (it.isFocused) onFocused?.invoke()
+                    }
+                    .clickable(enabled = enabled, onClick = onClick)
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            ) {
             if (leadingIcon != null) {
                 Icon(
                     imageVector = leadingIcon,
@@ -466,6 +530,17 @@ fun CarAutoValueRow(
                     tint = palette.textSecondary,
                     modifier = Modifier.size(22.dp)
                 )
+                }
+            }
+            if (isFocused) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .width(5.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                        .background(palette.focusBorder)
+                )
             }
         }
         if (showDivider) {
@@ -497,27 +572,28 @@ fun CarAutoChannelRow(
     var isFocused by remember { mutableStateOf(false) }
     val badgeColor = carAutoBadgeColor(number - 1)
     val rowBg = when {
-        isFocused -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.28f else 0.16f)
+        isFocused -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.34f else 0.22f)
         isPlaying -> palette.liveEmerald.copy(alpha = if (palette.isDark) 0.16f else 0.11f)
         else -> Color.Transparent
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 70.dp)
-                .background(rowBg)
-                .then(if (isFocused) Modifier.border(2.dp, palette.focusBorder) else Modifier)
-                .onFocusChanged {
-                    isFocused = it.isFocused
-                    if (it.isFocused) onFocused?.invoke()
-                }
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 70.dp)
+                    .background(rowBg)
+                    .then(if (isFocused) Modifier.border(3.dp, palette.focusBorder) else Modifier)
+                    .onFocusChanged {
+                        isFocused = it.isFocused
+                        if (it.isFocused) onFocused?.invoke()
+                    }
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            ) {
             if (leadingContent != null) {
                 leadingContent()
             } else {
@@ -589,6 +665,17 @@ fun CarAutoChannelRow(
                 Spacer(modifier = Modifier.width(6.dp))
                 trailingContent()
             }
+            }
+            if (isFocused) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .width(5.dp)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                        .background(palette.focusBorder)
+                )
+            }
         }
         if (showDivider) {
             CarAutoHairlineDivider(modifier = Modifier.padding(start = 66.dp, end = 16.dp))
@@ -625,7 +712,7 @@ fun CarAutoFloatingCircleButton(
         color = bg,
         shadowElevation = 6.dp,
         border = BorderStroke(
-            width = if (isFocused) 2.dp else 1.dp,
+            width = if (isFocused) 3.dp else 1.dp,
             color = if (isFocused) palette.focusBorder else palette.outlineSubtle.copy(alpha = 0.5f)
         ),
         modifier = modifier
@@ -655,13 +742,14 @@ fun CarAutoRadioRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
+    onFocused: (() -> Unit)? = null,
     testTag: String? = null,
     showDivider: Boolean = true
 ) {
     val palette = LocalAppColors.current
     var isFocused by remember { mutableStateOf(false) }
     val rowBg = when {
-        isFocused -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.26f else 0.15f)
+        isFocused -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.32f else 0.20f)
         selected -> palette.broadcastBlue.copy(alpha = if (palette.isDark) 0.14f else 0.09f)
         else -> Color.Transparent
     }
@@ -673,18 +761,22 @@ fun CarAutoRadioRow(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .background(rowBg)
-                .then(if (isFocused) Modifier.border(2.dp, palette.focusBorder) else Modifier)
-                .onFocusChanged { isFocused = it.isFocused }
-                .clickable(role = Role.RadioButton, onClick = onClick)
-                .padding(horizontal = 20.dp, vertical = 14.dp)
-                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .background(rowBg)
+                    .then(if (isFocused) Modifier.border(3.dp, palette.focusBorder) else Modifier)
+                    .onFocusChanged {
+                        isFocused = it.isFocused
+                        if (it.isFocused) onFocused?.invoke()
+                    }
+                    .clickable(role = Role.RadioButton, onClick = onClick)
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -721,6 +813,17 @@ fun CarAutoRadioRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                }
+            }
+            if (isFocused) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .width(5.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                        .background(palette.focusBorder)
+                )
             }
         }
         if (showDivider) {

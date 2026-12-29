@@ -56,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,9 +88,11 @@ import com.example.ui.components.CarAutoChannelRow
 import com.example.ui.components.CarAutoFloatingCircleButton
 import com.example.ui.components.CarAutoFloatingPanel
 import com.example.ui.components.CarAutoListScrollbar
+import com.example.ui.components.ensureItemVisibleForRotary
 import com.example.ui.components.rememberPreviewImageRequest
 import com.example.ui.theme.LocalAppColors
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 
 private val SnrtCardShape = RoundedCornerShape(18.dp)
 
@@ -153,6 +156,7 @@ fun SnrtScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             val listState = rememberLazyListState()
+            val scrollScope = rememberCoroutineScope()
             val isWide = maxWidth >= 640.dp
             val subtitleText = if (configSource == "remote") {
                 "En direct • $primaryCount chaînes principales"
@@ -331,6 +335,9 @@ fun SnrtScreen(
                                         Modifier.focusRequester(firstCardFocus)
                                     } else {
                                         Modifier
+                                    },
+                                    onFocused = {
+                                        scrollScope.launch { listState.ensureItemVisibleForRotary(index) }
                                     },
                                     onClick = {
                                         if (bouquetEntries.isNotEmpty()) {

@@ -49,11 +49,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,8 +70,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
+import com.example.car.CarKeys
 import com.example.data.AppSettings
 import com.example.data.AspectMode
 import com.example.data.BufferPreset
@@ -84,7 +90,10 @@ import com.example.ui.components.CarAutoSectionHeader
 import com.example.ui.components.CarAutoValueRow
 import com.example.ui.components.TopTab
 import com.example.ui.components.TvSideNavScaffold
+import com.example.ui.components.ensureItemVisibleForRotary
 import com.example.ui.theme.LocalAppColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val OVERLAY_TIMEOUT_OPTIONS = listOf(2, 4, 6, 7, 10)
 private val ThemePillShape = RoundedCornerShape(14.dp)
@@ -123,6 +132,8 @@ fun SettingsScreen(
     var showAddUrlDialog by rememberSaveable { mutableStateOf(false) }
     var showUserAgentDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
+    val railFocusRequester = remember { FocusRequester() }
+    val firstSettingFocusRequester = remember { FocusRequester() }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -139,6 +150,11 @@ fun SettingsScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        delay(60L)
+        runCatching { firstSettingFocusRequester.requestFocus() }
+    }
+
     Scaffold(
         containerColor = palette.background,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -150,6 +166,8 @@ fun SettingsScreen(
             onNavigateChannels = onNavigateChannels,
             onNavigateFavorites = onNavigateFavorites,
             onNavigateSettings = {},
+            railFocusRequester = railFocusRequester,
+            contentFocusRequester = firstSettingFocusRequester,
             modifier = Modifier
                 .fillMaxSize()
                 .background(bgBrush)
@@ -275,6 +293,8 @@ fun SettingsScreen(
                                     onOverlayTimeoutChange = onOverlayTimeoutChange,
                                     onOpenUserAgentDialog = { showUserAgentDialog = true },
                                     onClickCheckUpdates = onCheckUpdates,
+                                    firstFocusRequester = firstSettingFocusRequester,
+                                    leftFocusRequester = railFocusRequester,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(end = 10.dp)
@@ -341,6 +361,8 @@ fun SettingsScreen(
                                 onOverlayTimeoutChange = onOverlayTimeoutChange,
                                 onOpenUserAgentDialog = { showUserAgentDialog = true },
                                 onClickCheckUpdates = onCheckUpdates,
+                                firstFocusRequester = firstSettingFocusRequester,
+                                leftFocusRequester = railFocusRequester,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(end = 10.dp)
@@ -448,9 +470,17 @@ private fun SettingsListContent(
     onOverlayTimeoutChange: (Int) -> Unit,
     onOpenUserAgentDialog: () -> Unit,
     onClickCheckUpdates: () -> Unit,
+    firstFocusRequester: FocusRequester,
+    leftFocusRequester: FocusRequester,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAppColors.current
+    val scrollScope = rememberCoroutineScope()
+    val debugOverlayEnabled by CarKeys.debugOverlayEnabled.collectAsStateWithLifecycle()
+    val busyItemOffset = if (isBusy) 1 else 0
+    val scrollTo: (Int) -> Unit = { idx ->
+        scrollScope.launch { listState.ensureItemVisibleForRotary(idx) }
+    }
     val updateValueText = when (updateState) {
         is UpdateUiState.Available -> "Maj ${updateState.release.tagName}"
         UpdateUiState.Checking -> "Vérification…"
@@ -485,6 +515,10 @@ private fun SettingsListContent(
                 title = "Reprendre la dernière chaîne",
                 checked = settings.resumeLast,
                 testTag = "setting_resume_last",
+                onFocused = { scrollTo(1) },
+                modifier = Modifier
+                    .focusRequester(firstFocusRequester)
+                    .focusProperties { left = leftFocusRequester },
                 onToggle = { onResumeLastChange(!settings.resumeLast) }
             )
         }
@@ -494,6 +528,8 @@ private fun SettingsListContent(
                 title = "Audio en arrière-plan",
                 checked = settings.bgAudioEnabled,
                 testTag = "setting_bg_audio",
+                onFocused = { scrollTo(2) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 onToggle = { onBgAudioEnabledChange(!settings.bgAudioEnabled) }
             )
         }
@@ -503,6 +539,8 @@ private fun SettingsListContent(
                 title = "Afficher les logos des chaînes",
                 checked = settings.showLogos,
                 testTag = "setting_show_logos",
+                onFocused = { scrollTo(3) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 onToggle = { onShowLogosChange(!settings.showLogos) }
             )
         }
@@ -512,6 +550,8 @@ private fun SettingsListContent(
                 title = "Garder l'écran allumé",
                 checked = settings.keepScreenOn,
                 testTag = "setting_keep_screen_on",
+                onFocused = { scrollTo(4) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 onToggle = { onKeepScreenOnChange(!settings.keepScreenOn) }
             )
         }
@@ -521,6 +561,8 @@ private fun SettingsListContent(
                 title = "Chaîne suivante si erreur",
                 checked = settings.autoPlayNextOnError,
                 testTag = "setting_auto_next",
+                onFocused = { scrollTo(5) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 onToggle = { onAutoPlayNextChange(!settings.autoPlayNextOnError) }
             )
         }
@@ -532,6 +574,8 @@ private fun SettingsListContent(
                 leadingIcon = AppIcons.GridView,
                 showChevron = true,
                 testTag = "setting_aspect_mode",
+                onFocused = { scrollTo(6) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 onClick = {
                     val modes = AspectMode.entries
                     val next = modes[(modes.indexOf(settings.aspectMode) + 1) % modes.size]
@@ -547,6 +591,8 @@ private fun SettingsListContent(
                 leadingIcon = AppIcons.PlaylistPlay,
                 showChevron = true,
                 testTag = "setting_buffer",
+                onFocused = { scrollTo(7) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 onClick = {
                     val presets = BufferPreset.entries
                     val next = presets[(presets.indexOf(settings.bufferPreset) + 1) % presets.size]
@@ -562,6 +608,8 @@ private fun SettingsListContent(
                 leadingIcon = AppIcons.ViewList,
                 showChevron = true,
                 testTag = "setting_overlay_timeout",
+                onFocused = { scrollTo(8) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 onClick = {
                     val idx = OVERLAY_TIMEOUT_OPTIONS.indexOf(settings.overlayTimeoutSeconds)
                     val next = OVERLAY_TIMEOUT_OPTIONS[(idx + 1) % OVERLAY_TIMEOUT_OPTIONS.size]
@@ -663,6 +711,8 @@ private fun SettingsListContent(
                 leadingIcon = AppIcons.AddLink,
                 enabled = !isBusy,
                 showChevron = true,
+                onFocused = { scrollTo(12 + busyItemOffset) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 testTag = "add_url_button",
                 onClick = onOpenAddUrlDialog
             )
@@ -677,6 +727,8 @@ private fun SettingsListContent(
                 leadingIcon = AppIcons.FolderOpen,
                 enabled = !isBusy,
                 showChevron = true,
+                onFocused = { scrollTo(13 + busyItemOffset) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 testTag = "add_file_button",
                 onClick = onOpenFilePicker
             )
@@ -687,6 +739,18 @@ private fun SettingsListContent(
             CarAutoSectionHeader(title = "Version & Système")
         }
 
+        item(key = "car_input_debug") {
+            CarAutoCheckboxRow(
+                title = "Mode debug commandes voiture",
+                description = "Affiche à l'écran chaque événement molette, DPAD et touche reçu",
+                checked = debugOverlayEnabled,
+                onFocused = { scrollTo(15 + busyItemOffset) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
+                testTag = "setting_car_input_debug",
+                onToggle = { CarKeys.setDebugOverlayEnabled(!debugOverlayEnabled) }
+            )
+        }
+
         item(key = "github_update_check") {
             CarAutoValueRow(
                 title = "CarTV+ v${BuildConfig.VERSION_NAME}",
@@ -695,6 +759,8 @@ private fun SettingsListContent(
                 valueColor = updateValueColor,
                 leadingIcon = AppIcons.SystemUpdate,
                 showChevron = true,
+                onFocused = { scrollTo(16 + busyItemOffset) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 testTag = "setting_check_updates",
                 onClick = onClickCheckUpdates
             )
@@ -706,6 +772,8 @@ private fun SettingsListContent(
                 valueText = settings.customUserAgent,
                 leadingIcon = AppIcons.Public,
                 showChevron = true,
+                onFocused = { scrollTo(17 + busyItemOffset) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 testTag = "setting_user_agent",
                 onClick = onOpenUserAgentDialog
             )
@@ -718,6 +786,8 @@ private fun SettingsListContent(
                 valueColor = palette.recordingRed,
                 leadingIcon = AppIcons.DeleteOutline,
                 showDivider = false,
+                onFocused = { scrollTo(18 + busyItemOffset) },
+                modifier = Modifier.focusProperties { left = leftFocusRequester },
                 testTag = "setting_clear_history",
                 onClick = onRequestClearHistory
             )

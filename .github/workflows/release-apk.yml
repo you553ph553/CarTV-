@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de release (ex: v3.5.6) — vide pour utiliser la version de build.gradle.kts"
+        description: "Tag de release manuel (ex: v5.4) — laisser vide pour incrémenter automatiquement de +0.1"
         required: false
         type: string
 
@@ -130,10 +130,70 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Compute next version (+0.1)
+        id: version
+        run: |
+          set -euo pipefail
+          BASE_TENTHS=50
+          BASE_VERSION_CODE=17
+          MANUAL_TAG="${{ inputs.tag }}"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "$MANUAL_TAG" ]; then
+            TAG="${MANUAL_TAG// /-}"
+            VERSION_NAME="${TAG#v}"
+            VERSION_NAME="${VERSION_NAME#V}"
+            if [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9])$ ]]; then
+              TENTHS=$((10#${BASH_REMATCH[1]} * 10 + 10#${BASH_REMATCH[2]}))
+              VERSION_CODE=$((BASE_VERSION_CODE + (TENTHS - BASE_TENTHS)))
+            else
+              VERSION_CODE=$((BASE_VERSION_CODE + 1))
+            fi
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION_NAME="${TAG#v}"
+            VERSION_NAME="${VERSION_NAME#V}"
+            if [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9])$ ]]; then
+              TENTHS=$((10#${BASH_REMATCH[1]} * 10 + 10#${BASH_REMATCH[2]}))
+              VERSION_CODE=$((BASE_VERSION_CODE + (TENTHS - BASE_TENTHS)))
+            else
+              VERSION_CODE=$((BASE_VERSION_CODE + 1))
+            fi
+          else
+            MAX_TENTHS=$BASE_TENTHS
+            while IFS= read -r line; do
+              REF_NAME="${line##*refs/tags/}"
+              if [[ "$REF_NAME" =~ ^v([0-9]+)\.([0-9])$ ]]; then
+                T=$((10#${BASH_REMATCH[1]} * 10 + 10#${BASH_REMATCH[2]}))
+                if [ "$T" -gt "$MAX_TENTHS" ]; then
+                  MAX_TENTHS=$T
+                fi
+              fi
+            done < <(git ls-remote --tags --refs origin 2>/dev/null || true)
+
+            NEXT_TENTHS=$((MAX_TENTHS + 1))
+            MAJOR=$((NEXT_TENTHS / 10))
+            MINOR=$((NEXT_TENTHS % 10))
+            VERSION_NAME="${MAJOR}.${MINOR}"
+            VERSION_CODE=$((BASE_VERSION_CODE + (NEXT_TENTHS - BASE_TENTHS)))
+            TAG="v${VERSION_NAME}"
+          fi
+
+          if [ "$VERSION_CODE" -lt "$BASE_VERSION_CODE" ]; then
+            VERSION_CODE=$((BASE_VERSION_CODE + 1))
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: $TAG (versionName=$VERSION_NAME, versionCode=$VERSION_CODE)"
+
       - name: Build Debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace --no-daemon
+          ./gradlew assembleDebug \
+            -PversionName="${{ steps.version.outputs.version_name }}" \
+            -PversionCode="${{ steps.version.outputs.version_code }}" \
+            --stacktrace --no-daemon
 
       - name: Prepare APK and verify signature
         id: meta
@@ -144,15 +204,9 @@ jobs:
             echo "ERROR: No APK found under app/build/outputs/apk/debug"
             exit 1
           fi
-          VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n 1 | cut -d'"' -f2 || echo "1.0")
-          VERSION_CODE=$(grep -oE 'versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+' || echo "1")
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
-            TAG="${{ inputs.tag }}"
-          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            TAG="v${VERSION_NAME}"
-          fi
+          VERSION_NAME="${{ steps.version.outputs.version_name }}"
+          VERSION_CODE="${{ steps.version.outputs.version_code }}"
+          TAG="${{ steps.version.outputs.tag }}"
           TAG="${TAG// /-}"
           APK_OUT="CarTV-${TAG}.apk"
           cp "$APK_SRC" "$APK_OUT"

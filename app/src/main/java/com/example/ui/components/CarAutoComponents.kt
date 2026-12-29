@@ -117,46 +117,6 @@ suspend fun LazyGridState.ensureItemVisibleForRotary(index: Int, edgePaddingPx: 
     }
 }
 
-/**
- * Fait défiler en douceur une LazyColumn lorsque l'élément sélectionné à la molette
- * approche du bord haut/bas, tout en gardant la ligne suivante visible pour le focus.
- */
-suspend fun LazyListState.ensureItemVisibleForRotary(index: Int, edgePaddingPx: Int = 56) {
-    val info = layoutInfo
-    val visible = info.visibleItemsInfo.firstOrNull { it.index == index }
-    if (visible == null) {
-        animateScrollToItem(index)
-        return
-    }
-    val topBound = info.viewportStartOffset + edgePaddingPx
-    val bottomBound = info.viewportEndOffset - edgePaddingPx
-    val itemTop = visible.offset
-    val itemBottom = visible.offset + visible.size
-    when {
-        itemTop < topBound -> animateScrollBy((itemTop - topBound).toFloat())
-        itemBottom > bottomBound -> animateScrollBy((itemBottom - bottomBound).toFloat())
-    }
-}
-
-/**
- * Fait défiler en douceur une LazyVerticalGrid lorsque la tuile focalisée approche des bords.
- */
-suspend fun LazyGridState.ensureItemVisibleForRotary(index: Int, edgePaddingPx: Int = 56) {
-    val info = layoutInfo
-    val visible = info.visibleItemsInfo.firstOrNull { it.index == index }
-    if (visible == null) {
-        animateScrollToItem(index)
-        return
-    }
-    val topBound = info.viewportStartOffset + edgePaddingPx
-    val bottomBound = info.viewportEndOffset - edgePaddingPx
-    val itemTop = visible.offset.y
-    val itemBottom = visible.offset.y + visible.size.height
-    when {
-        itemTop < topBound -> animateScrollBy((itemTop - topBound).toFloat())
-        itemBottom > bottomBound -> animateScrollBy((itemBottom - bottomBound).toFloat())
-    }
-}
 
 /**
  * Surface flottante standard Android Auto (inspirée de Waze « Around you » et Google Maps « Route options ») :
@@ -469,39 +429,6 @@ fun CarAutoCheckboxRow(
                         .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
                         .background(palette.focusBorder)
                 )
-                }
-            }
-            if (isFocused) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .width(5.dp)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                        .background(palette.focusBorder)
-                )
-                }
-            }
-            if (isFocused) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .width(5.dp)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                        .background(palette.focusBorder)
-                )
-                }
-            }
-            if (isFocused) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .width(5.dp)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                        .background(palette.focusBorder)
-                )
             }
         }
         if (showDivider) {
@@ -738,17 +665,6 @@ fun CarAutoChannelRow(
             if (trailingContent != null) {
                 Spacer(modifier = Modifier.width(6.dp))
                 trailingContent()
-            }
-            }
-            if (isFocused) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .width(5.dp)
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                        .background(palette.focusBorder)
-                )
             }
             }
             if (isFocused) {
